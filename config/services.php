@@ -38,4 +38,12 @@ return [
         'base_url' => env('ALCHEMY_BASE_URL'),
     ],
 
+    'ibanq' => [
+        'domain_api' => env('IBANQ_API_DOMAIN'),
+        'username' => env('IBANQ_USERNAME'),
+        'password' => env('IBANQ_PASSWORD'),
+        'client_id' => env('IBANQ_CLIENT_ID'),
+        'client_secret' => env('IBANQ_CLIENT_SECRET'),
+    ],
+
 ];
