@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use Illuminate\Contracts\View\View;
-use Illuminate\Contracts\View\Factory;
-use App\Http\Controllers\AdminController;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 
 Class DashboardController extends AdminController
 {

@@ -3,14 +3,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ModuleNotFoundException;
 use App\Models\Variable;
-use Illuminate\Http\Request;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Contracts\View\Factory;
-use App\Http\Controllers\AdminController;
-use App\Exceptions\ModuleNotFoundException;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 
 class VariableController extends AdminController
 {

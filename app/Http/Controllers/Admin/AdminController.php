@@ -1,14 +1,15 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin;
 
-use Illuminate\Contracts\View\View;
-use Illuminate\Contracts\View\Factory;
 use App\Exceptions\ModuleNotFoundException;
-use Illuminate\Contracts\Foundation\Application;
-use App\Http\Controllers\Traits\HasPermissionTrait;
+use App\Http\Controllers\Controller;
 use App\Http\Controllers\Traits\HasNotificationTrait;
+use App\Http\Controllers\Traits\HasPermissionTrait;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 
 class AdminController extends Controller
 {
