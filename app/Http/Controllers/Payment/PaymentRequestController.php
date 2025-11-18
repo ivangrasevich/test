@@ -3,27 +3,23 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Payment;
 
-use App\DTOs\ClientPaymentRequestData;
+use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
 use App\UseCases\CreatePaymentRequestUseCase;
-use Illuminate\Contracts\View\View;
-use Illuminate\Contracts\View\Factory;
-use App\Exceptions\ModuleNotFoundException;
-use Illuminate\Contracts\Foundation\Application;
-use App\Http\Controllers\Traits\HasPermissionTrait;
-use App\Http\Controllers\Traits\HasNotificationTrait;
+use App\DTOs\Payment\ClientPaymentRequestData;
+use App\Http\Requests\Payment\StorePaymentRequest;
 
 class PaymentRequestController extends Controller
 {
-    public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase)
+    public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase): JsonResponse
     {
-        $paymentDto = ClientPaymentRequestData::from($request->validated());
+        $dto = ClientPaymentRequestData::from($request->validated()['data']);
 
-        $paymentRequest = $useCase->execute($paymentDto);
+        $payment = $useCase->execute($dto);
 
         return response()->json([
-            'id'     => $paymentRequest->id,
-            'status' => $paymentRequest->status->value,
+            'id'     => $payment->id,
+            'status' => $payment->status,
         ], 201);
     }
 }

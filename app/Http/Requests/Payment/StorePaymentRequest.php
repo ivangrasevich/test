@@ -3,54 +3,82 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Payment;
 
-use App\Rules\Auth\HasVerifyEmailRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePaymentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // или логика авторизации
+        return true;
     }
 
     public function rules(): array
     {
         return [
-            'key'       => ['required', 'string'],
-            'type'      => ['required', 'string'],
-            'bank'      => ['required', 'string'], // потом сверишь с BankEnum
-            'amount'    => ['required', 'numeric', 'gt:0'],
-            'currency'  => ['required', 'string', 'size:3'],
-            'wallet_id' => ['required', 'string'],
+            // --- Основная информация о платеже ---
+            'data.key'       => ['required', 'string'],
+            'data.type'      => ['required', 'string'],
+//            'data.bank'      => ['required', 'string'], // позже сверишь с Enum
+            'data.amount'    => ['required', 'integer'],
+            'data.currency'  => ['required', 'string'],
+            'data.vendor' => ['required', 'string'],
+            'data.status' => ['required', 'string'],
+            'data.wallet_id' => ['required', 'string'],
 
-            // payer.*
-            'payer.name'                   => ['required', 'string'],
-            'payer.business_profile_id'    => ['nullable', 'string'],
-            // + все нужные поля
+            'data.payment_execution_type' => ['nullable', 'string'],
+            'data.beneficiary_id' => ['nullable', 'string'],
+            'data.beneficiary_account_id' => ['nullable', 'string'],
+            'data.payment_channel_type'   => ['nullable', 'string'],
+            'data.is_own_funds_transfer'  => ['boolean'],
+            'data.is_advance_transaction' => ['boolean'],
+            'data.reference'              => ['nullable', 'string', 'max:255'],
 
-            // payee.*
-            'payee.name'                   => ['required', 'string'],
-            'payee.profile_type'           => ['required', 'string'], // individual/business
-            'payee.account_holder'         => ['required', 'string'],
-            'payee.iban'                   => ['required', 'string'],
-            'payee.account_currency'       => ['required', 'string', 'size:3'],
-            'payee.country_iso2'           => ['required', 'string', 'size:2'],
-            'payee.city'                   => ['required', 'string'],
-            'payee.address_line_1'         => ['required', 'string'],
-            'payee.postcode'               => ['nullable', 'string'],
+            // --- PAYER ---
+            'data.payer.name'                 => ['required', 'string'],
+            'data.payer.profile_type'         => ['nullable', 'string'],
+            'data.payer.iban'                 => ['nullable', 'string'],
+            'data.payer.wallet_id'            => ['nullable', 'string'],
+            'data.payer.business_profile_id'  => ['nullable', 'string'],
 
-            'payee.bank.name'              => ['required', 'string'],
-            'payee.bank.country_iso2'      => ['required', 'string', 'size:2'],
-            'payee.bank.city'              => ['nullable', 'string'],
-            'payee.bank.address_line_1'    => ['nullable', 'string'],
-            'payee.bank.postcode'          => ['nullable', 'string'],
-            'payee.bank.swift_code'        => ['required', 'string'],
+            // payer.bank.*
+            'data.payer.bank_name'            => ['nullable', 'string'],
+            'data.payer.sort_code'    => ['nullable', 'string'],
+            'data.payer.swift_code'      => ['nullable', 'string'],
+            'data.payer.bank_country'            => ['nullable', 'string'],
+            'data.payer.registration_number'        => ['nullable', 'string'],
+            'data.payer.country_of_incorporation'        => ['nullable', 'string'],
 
-            'payment_execution_type'       => ['nullable', 'string'],
-            'payment_channel_type'         => ['nullable', 'string'],
-            'is_own_funds_transfer'        => ['boolean'],
-            'is_advance_transaction'       => ['boolean'],
-            'reference'                    => ['nullable', 'string'],
+            // payer.address.*
+            'data.payer.address.city'         => ['nullable', 'string'],
+            'data.payer.address.country' => ['nullable', 'string'],
+            'data.payer.address.address_line1' => ['nullable', 'string'],
+            'data.payer.address.address_line2' => ['nullable', 'string'],
+            'data.payer.address.post_code'     => ['nullable', 'string'],
+
+            // --- PAYEE ---
+            'data.payee.name'            => ['required', 'string'],
+            'data.payee.profile_type'    => ['required', 'string'],
+            'data.payee.business_profile_id'    => ['nullable', 'string'],
+            'data.payee.account_holder'  => ['required', 'string'],
+            'data.payee.iban'            => ['required', 'string'],
+            'data.payee.account_number'  => ['nullable', 'string'],
+
+            // payee.address.*
+            'data.payee.address.city'          => ['nullable', 'string'],
+            'data.payee.address.country'       => ['nullable', 'string'],
+            'data.payee.address.address_line1' => ['nullable', 'string'],
+            'data.payee.address.address_line2' => ['nullable', 'string'],
+            'data.payee.address.post_code'     => ['nullable', 'string'],
+
+            // payee.bank.*
+            'data.payee.bank_name'           => ['nullable', 'string'],
+            'data.payee.sort_code'   => ['nullable', 'string'],
+            'data.payee.wallet_id'     => ['nullable', 'string'],
+            'data.payee.swift_code'           => ['nullable', 'string'],
+            'data.payee.bank_country' => ['nullable', 'string'],
+            'data.payee.correspondent_bank_swift'       => ['nullable', 'string'],
+            'data.payee.correspondent_bank_name'       => ['nullable', 'string'],
+            'data.payee.correspondent_bank_account'       => ['nullable', 'string'],
         ];
     }
 }
