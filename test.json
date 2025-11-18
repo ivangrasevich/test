@@ -126,5 +126,524 @@
         "statusHistoryTotal": {
             "totalProcessing": "-"
         }
+    },
+
+
+
+
+
+
+
+
+    "/payments": {
+        "post": {
+            "deprecated": true,
+            "tags": [
+                "Payments"
+            ],
+            "summary": "Create a payment",
+            "description": "This endpoint is deprecated, please see `/v2/payments`.\n\nCreate a payment to be sent to a stored beneficiary account and (optionally) add it to a payment batch. For details of how to manage your payments using batches please see [Payment Batches](#operation/createPaymentBatch)",
+            "operationId": "createPayment",
+            "security": [
+                {
+                    "OAuth2": []
+                }
+            ],
+            "requestBody": {
+                "required": true,
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "beneficiaryAccountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "example": "96807f24-230a-47dd-a55e-a051a12e6335",
+                                    "description": "The ID of the beneficiary account you would like to send the payment to"
+                                },
+                                "batchId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "example": "9a4e5473-9208-46b7-bd54-08b953ebc28d",
+                                    "description": "Add this payment to an existing payment batch - this is entirely optional"
+                                },
+                                "amount": {
+                                    "type": "number",
+                                    "example": 123.45,
+                                    "description": "The amount you want to send to your beneficiary"
+                                },
+                                "currency": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Currency"
+                                        },
+                                        {
+                                            "description": "The currency of the payment you wish to send (should match the currency of the account you're sending to)"
+                                        },
+                                        {
+                                            "example": "GBP"
+                                        }
+                                    ]
+                                },
+                                "reference": {
+                                    "type": "string",
+                                    "example": "ExampleReference",
+                                    "description": "A payment reference which will appear on the beneficiary's statement"
+                                },
+                                "sendOn": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Date"
+                                        },
+                                        {
+                                            "description": "If you need this payment sent on a particular date, add the date here. You should not specify both sendOn and arriveBy."
+                                        },
+                                        {
+                                            "example": "2024-12-09"
+                                        }
+                                    ]
+                                },
+                                "arriveBy": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Date"
+                                        },
+                                        {
+                                            "description": "If you need this payment to arrive on or before a particular date, add the date here. You should not specify both sendOn and arriveBy."
+                                        },
+                                        {
+                                            "example": "2024-12-10"
+                                        }
+                                    ]
+                                },
+                                "paymentMethod": {
+                                    "allOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "description": "If you need this payment sent with a particular payment method, add the method here."
+                                        },
+                                        {
+                                            "example": "FPS"
+                                        }
+                                    ]
+                                },
+                                "purposeOfPayment": {
+                                    "$ref": "#/components/schemas/PurposeOfPayment"
+                                }
+                            },
+                            "required": [
+                                "beneficiaryAccountId",
+                                "amount",
+                                "currency",
+                                "reference"
+                            ]
+                        }
+                    }
+                }
+            },
+            "responses": {
+                "201": {
+                    "description": "Created",
+                    "headers": {
+                        "location": {
+                            "schema": {
+                                "type": "string",
+                                "example": "payments/c65af008-bae1-42b5-bcf8-8057e8d0beca"
+                            },
+                            "description": "Beneficiary account details"
+                        }
+                    },
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string",
+                                        "example": "c65af008-bae1-42b5-bcf8-8057e8d0beca"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "links": {
+                        "ViewPayment": {
+                            "operationId": "viewPayment",
+                            "parameters": {
+                                "paymentId": "$response.body#/id"
+                            }
+                        },
+                        "ApprovePayment": {
+                            "operationId": "approvePayment",
+                            "parameters": {
+                                "paymentId": "$response.body#/id"
+                            }
+                        },
+                        "RejectPayment": {
+                            "operationId": "rejectPayment",
+                            "parameters": {
+                                "paymentId": "$response.body#/id"
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "$ref": "#/components/responses/BadRequestError"
+                },
+                "401": {
+                    "$ref": "#/components/responses/UnauthorizedError"
+                },
+                "403": {
+                    "$ref": "#/components/responses/ForbiddenError"
+                },
+                "404": {
+                    "$ref": "#/components/responses/NotFoundError"
+                },
+                "410": {
+                    "$ref": "#/components/responses/ResourceHasGoneError"
+                },
+                "500": {
+                    "$ref": "#/components/responses/InternalServerError"
+                }
+            }
+        },
+
+
+
+
+
+        "get": {
+            "tags": [
+                "Payments"
+            ],
+            "summary": "List payments",
+            "description": "Returns a list of payments instructed\n\nBy default, this will return a list of all payments so we suggest that you filter the list using query parameters to find the payments you're interested in.\n",
+            "operationId": "listPayments",
+            "security": [
+                {
+                    "OAuth2": []
+                }
+            ],
+            "parameters": [
+                {
+                    "in": "query",
+                    "name": "beneficiary",
+                    "description": "Show only payments sent to this beneficiary (provide the UUID of the beneficiary)",
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "bankAccount",
+                    "description": "Show only payments sent to this beneficiary account (provide the UUID of the account)",
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "currency",
+                    "description": "Show only payments sent in this currency (provide a 3-letter ISO currency code)",
+                    "schema": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3,
+                        "example": "GBP"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "amount",
+                    "description": "Show only payments of this exact amount",
+                    "schema": {
+                        "type": "number"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "amountFrom",
+                    "description": "Show only payments of this amount or greater (combine with amountTo to make a range)",
+                    "schema": {
+                        "type": "number"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "amountTo",
+                    "description": "Show only payments of this amount or less (combine with amountFrom to make a range)",
+                    "schema": {
+                        "type": "number"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "country",
+                    "description": "Show only payments sent to this country (provide an 2-letter ISO country code)",
+                    "schema": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 2,
+                        "example": "PL"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "sendOn",
+                    "description": "Show only payments sent on this date (provide a date in yyyy-mm-dd format)",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "sendOnFrom",
+                    "description": "Show only payments sent on, or since, this date",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "sendOnTo",
+                    "description": "Show only payments sent on, or before, this date",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "arriveBy",
+                    "description": "Show only payments which have this specified arriveBy date",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "arriveByFrom",
+                    "description": "Show only payments where the arriveBy date was on, or after, this date",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "arriveByTo",
+                    "description": "Show only payments where the arriveBy date was on, or before, this date",
+                    "schema": {
+                        "$ref": "#/components/schemas/Date"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "status",
+                    "description": "Show only payments which currently have this status",
+                    "schema": {
+                        "type": "string",
+                        "enum": [
+                            "pending_cancellation",
+                            "cancelled",
+                            "pending_approval",
+                            "approved",
+                            "sent",
+                            "sending",
+                            "new",
+                            "rejected",
+                            "failed_to_send",
+                            "confirmed",
+                            "non_receipt"
+                        ]
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "reference",
+                    "description": "Show only payments which have this exact payment reference",
+                    "schema": {
+                        "type": "string"
+                    }
+                },
+                {
+                    "in": "query",
+                    "name": "batchReference",
+                    "description": "Show only payments which were assigned to this batch (provide the reference of the batch)",
+                    "schema": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                {
+                    "$ref": "#/components/parameters/offset"
+                },
+                {
+                    "$ref": "#/components/parameters/limit"
+                },
+                {
+                    "in": "query",
+                    "name": "sort[fieldToSortBy]",
+                    "description": "Sort the list of payments by this field (provide the sort order **asc** or **desc** as the value)",
+                    "schema": {
+                        "type": "string",
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ]
+                    }
+                }
+            ],
+            "responses": {
+                "200": {
+                    "description": "List",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "data": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "example": "9c628089-f270-4edd-a3b1-ca9626f32c0c"
+                                                },
+                                                "batch": {
+                                                    "nullable": true,
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "example": "6c0f9b03-f5f5-4e79-a200-3c8d6c6e1c62"
+                                                        }
+                                                    }
+                                                },
+                                                "amount": {
+                                                    "$ref": "#/components/schemas/Money"
+                                                },
+                                                "reference": {
+                                                    "type": "string",
+                                                    "example": "Example Reference"
+                                                },
+                                                "sendOn": {
+                                                    "$ref": "#/components/schemas/Date"
+                                                },
+                                                "arriveBy": {
+                                                    "$ref": "#/components/schemas/Date"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending_cancellation",
+                                                        "cancelled",
+                                                        "pending_approval",
+                                                        "approved",
+                                                        "sent",
+                                                        "sending",
+                                                        "new",
+                                                        "rejected",
+                                                        "failed_to_send",
+                                                        "confirmed",
+                                                        "non_receipt"
+                                                    ]
+                                                },
+                                                "beneficiary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "example": "6c0f9b03-f5f5-4e79-a200-3c8d6c6e1c62"
+                                                        }
+                                                    }
+                                                },
+                                                "account": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "example": "6c0f9b03-f5f5-4e79-a200-3c8d6c6e1c62"
+                                                        }
+                                                    }
+                                                },
+                                                "ultimateDebtorName": {
+                                                    "type": "string",
+                                                    "example": "ABC Ltd"
+                                                },
+                                                "ultimateDebtorIdentificationNumber": {
+                                                    "type": "string",
+                                                    "example": "11223344"
+                                                },
+                                                "ultimateDebtorStreetName": {
+                                                    "type": "string",
+                                                    "example": "Cavendish Square"
+                                                },
+                                                "ultimateDebtorBuildingNumber": {
+                                                    "type": "string",
+                                                    "nullable": true,
+                                                    "example": "33"
+                                                },
+                                                "ultimateDebtorBuildingName": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "ultimateDebtorCity": {
+                                                    "type": "string",
+                                                    "example": "London"
+                                                },
+                                                "ultimateDebtorCountry": {
+                                                    "type": "string",
+                                                    "example": "GB"
+                                                },
+                                                "ultimateDebtorPostCode": {
+                                                    "type": "string",
+                                                    "example": "W1G 0PW"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "meta": {
+                                        "$ref": "#/components/schemas/ListMeta"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "$ref": "#/components/responses/BadRequestError"
+                },
+                "401": {
+                    "$ref": "#/components/responses/UnauthorizedError"
+                },
+                "403": {
+                    "$ref": "#/components/responses/ForbiddenError"
+                },
+                "500": {
+                    "$ref": "#/components/responses/InternalServerError"
+                }
+            }
+        }
     }
+
+
+
+
+
+
+
+
+
 }
+
+
+
