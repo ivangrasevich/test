@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
@@ -44,11 +45,11 @@ return new class extends Migration
             $table->string('reference_2', 255)->nullable();    // data.reference_2, если пригодится
 
             // даты, как мы их будем понимать
-            $table->timestamp('created_at_external')->nullable();    // data.created_at
-            $table->timestamp('completed_at_external')->nullable();  // data.completed_at
-            $table->timestamp('valued_at')->nullable();              // data.valued_at
+            $table->timestamp('created_at_external')->nullable();        // data.created_at
+            $table->timestamp('completed_at_external')->nullable();      // data.completed_at
+            $table->timestamp('valued_at')->nullable();                  // data.valued_at
             $table->timestamp('last_operation_at_external')->nullable(); // data.last_operation_date
-            $table->string('approved_at_external')->nullable();      // data.approved_at (там сейчас "n/a")
+            $table->string('approved_at_external')->nullable();          // data.approved_at (там сейчас "n/a")
 
             // --- PAYER (отправитель) — только самое нужное ---
             $table->string('payer_name')->nullable();
@@ -106,11 +107,33 @@ return new class extends Migration
             $table->string('ibanq_payment_id')->nullable();
 
             // наш внутренний статус процесса (НЕ статус ibanq)
-            $table->string('status', 32)->index(); // NEW, PREPARING, PREPARED, PENDING_EXTERNAL, COMPLETED, FAILED, ...
+            $table->string('status', 32)->index(); // базовый индекс уже есть
 
             $table->text('error_message')->nullable();
 
             $table->timestamps();
+
+            /**
+             * ИНДЕКСЫ
+             */
+
+            // воркеры/очередь: выборка по статусу, отсортированная по created_at
+            $table->index(['status', 'created_at'], 'payments_status_created_at_index');
+
+            // быстрая привязка webhooks/пуллинга из ibanq к нашему платежу
+            $table->unique('ibanq_payment_id', 'payments_ibanq_payment_id_unique');
+
+            // история по клиенту
+            $table->index('customer_id', 'payments_customer_id_index');
+
+            // история по бизнес-профилю
+            $table->index('business_profile_id', 'payments_business_profile_id_index');
+
+            // линк Magma → наш payment по account’у
+            $table->index('magma_beneficiary_account_id', 'payments_magma_benef_acc_id_index');
+
+            // частый поиск саппортом по референсу
+            $table->index('reference', 'payments_reference_index');
         });
     }
 
