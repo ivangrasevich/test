@@ -1,0 +1,159 @@
+3. Флоу с учётом новой схемы
+3.1. Приём запроса из Magma
+
+В контроллере/слое приложения маппишь входящий JSON → DTO.
+
+Проверка идемпотентности:
+
+ищешь magma_payment_requests по external_key.
+
+Если записей нет:
+
+создаёшь magma_payment_requests:
+
+заполняешь все нужные scalar-поля (amount, currency, payer/payee_* и т.д.).
+
+status = 'NEW'.
+
+Ставишь джоб на обработку и сразу (или в рамках того же запроса) переводишь:
+
+magma_payment_requests.status = 'PROCESSING'.
+
+3.2. Обработка бенефициара/аккаунта (локальный поиск)
+
+Достаёшь из magma_payment_requests данные payee* (у тебя уже есть отдельные колонки).
+
+Ищешь бенефициара:
+
+по комбинации полей (profile_type, name, страна, registration_number, и т.п.).
+
+Если бенефициар найден:
+
+ищешь аккаунт в beneficiary_accounts по:
+
+beneficiary_id, iban, currency, swift_code, bank_country.
+
+Если аккаунт найден и подходит:
+
+если ifx_beneficiary_id и ifx_account_id заполнены и статус SYNCED → можно идти к созданию платежа в IFX.
+
+если чего-то не хватает — промежуточный шаг: досинхронизировать с IFX и обновить status/ifx_* поля.
+
+3.3. Кейсы по бенефициару
+A) Бенефициар и аккаунт у нас уже есть и синхронизированы с IFX
+
+beneficiaries.status = 'SYNCED'
+
+beneficiary_accounts.status = 'SYNCED'
+
+оба внешних ID есть.
+
+Действия:
+
+Создаёшь запись payments:
+
+status = 'PAYMENT_CREATE_PENDING'.
+
+Из DTO собираешь реквест к IFX, вызываешь API.
+
+В случае успеха:
+
+payments.ifx_payment_id заполняешь,
+
+payments.status = 'PAYMENT_CREATED',
+
+при необходимости payments.ifx_status.
+
+magma_payment_requests.status = 'COMPLETED'.
+
+В случае ошибки:
+
+payments.status = 'FAILED',
+
+payments.error_code / error_message,
+
+magma_payment_requests.status = 'FAILED' (или оставляешь PROCESSING + ретраи).
+
+B) Бенефициара нет у нас, но он есть в IFX
+
+Локального бенефициара нет.
+
+На основании DTO вызываешь IFX Search Beneficiaries.
+
+IFX вернул бенефициара:
+
+создаёшь beneficiaries:
+
+забираешь поля из IFX + из Magma,
+
+ifx_beneficiary_id заполняешь,
+
+status = 'SYNCED'.
+
+создаёшь beneficiary_addresses из Magma (payee_address_*).
+
+Проверяешь/получаешь аккаунты в IFX:
+
+если аккаунт существует:
+
+создаёшь beneficiary_accounts с ifx_account_id, status='SYNCED'.
+
+если аккаунта нет:
+
+создаёшь beneficiary_accounts без ifx_account_id, status='SYNC_PENDING',
+
+вызываешь IFX Create Account,
+
+по результату:
+
+при успехе: заполняешь ifx_account_id, status='SYNCED',
+
+при фейле: status='SYNC_FAILED' и прерываешь процесс платежа/ставишь на ретрай.
+
+Дальше процесс как в A: создаёшь payments и IFX Create Payment.
+
+C) Бенефициара нет ни у нас, ни в IFX
+
+Локально не нашли.
+
+IFX Search Beneficiaries вернул пусто.
+
+Дальше:
+
+Создаёшь beneficiaries:
+
+поля из Magma (payee_*),
+
+status='SYNC_PENDING'.
+
+Создаёшь beneficiary_addresses (payee_address_*).
+
+Вызываешь IFX Create Beneficiary:
+
+при успехе:
+
+ifx_beneficiary_id заполняешь,
+
+status='SYNCED'.
+
+при ошибке:
+
+status='SYNC_FAILED',
+
+процесс платежа стоп/ретрай.
+
+Создаёшь beneficiary_accounts из Magma:
+
+status='SYNC_PENDING'.
+
+Вызываешь IFX Create Account:
+
+при успехе:
+
+ifx_account_id,
+
+status='SYNCED'.
+
+при фейле — status='SYNC_FAILED'.
+
+И снова, после успешного создания аккаунта, переход к созданию payments и IFX Create Payment.
