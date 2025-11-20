@@ -24,12 +24,9 @@ return new class extends Migration
             $table->string('postcode', 64)->nullable();
             $table->string('country', 10)->nullable(); // IFX: country (GB, etc.), но оставим чуть шире
 
-            $table->boolean('is_primary')->default(true);
-
             $table->timestamps();
 
             $table->index('beneficiary_id', 'idx_beneficiary_addresses_beneficiary_id');
-            $table->index('is_primary', 'idx_beneficiary_addresses_is_primary');
 
             $table
                 ->foreign('beneficiary_id')

@@ -26,15 +26,28 @@ return new class extends Migration
             $table->string('currency', 32);
 
             $table->string('wallet_id', 64)->nullable(); // data.wallet_id
+
+            // Внешние идентификаторы из Magma
+            $table->string('external_beneficiary_id', 90)->nullable();
+            $table->string('external_beneficiary_account_id', 90)->nullable();
+
             $table->string('payment_execution_type', 32)->nullable();
             $table->string('payment_channel_type', 32)->nullable();
             $table->string('vendor', 32)->nullable();
+
+            // Флаги из Magma
+            $table->boolean('is_own_funds_transfer')->default(false);
+            $table->boolean('is_advance_transaction')->default(false);
 
             $table->string('full_reference', 255)->nullable();
             $table->string('reference', 255)->nullable();
             $table->dateTime('valued_at')->nullable();
             $table->dateTime('created_at_magma')->nullable();
             $table->dateTime('completed_at_magma')->nullable();
+
+            // Идентификаторы клиента на стороне Magma
+            $table->unsignedBigInteger('customer_id')->nullable();
+            $table->string('business_profile_id', 90)->nullable();
 
             // --- Денормализованные данные по payee (бенефициар) ---
             $table->string('payee_name', 255)->nullable();
@@ -64,13 +77,18 @@ return new class extends Migration
             $table->string('payer_address_line1', 255)->nullable();
             $table->string('payer_address_line2', 255)->nullable();
 
-            $table->string('status', 64)->default('new'); // NEW / PROCESSING / COMPLETED / FAILED ...
+            // Внутренний статус обработки на нашей стороне
+            $table->string('status', 64)->default('new');
 
             $table->timestamps();
 
             // Дополнительные индексы
             $table->index('status', 'idx_magma_payment_requests_status');
             $table->index('external_status', 'idx_magma_payment_requests_external_status');
+            $table->index('external_beneficiary_id', 'idx_magma_payment_requests_ext_ben_id');
+            $table->index('external_beneficiary_account_id', 'idx_magma_payment_requests_ext_ben_acc_id');
+            $table->index('customer_id', 'idx_magma_payment_requests_customer_id');
+            $table->index('business_profile_id', 'idx_magma_payment_requests_business_profile_id');
         });
     }
 

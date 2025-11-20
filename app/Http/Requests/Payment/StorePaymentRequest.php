@@ -19,7 +19,7 @@ class StorePaymentRequest extends FormRequest
             'data.key'       => ['required', 'string'],
             'data.type'      => ['required', 'string'],
 //            'data.bank'      => ['required', 'string'], // позже сверишь с Enum
-            'data.amount'    => ['required', 'integer'],
+            'data.amount'    => ['required', 'numeric'],
             'data.currency'  => ['required', 'string'],
             'data.vendor' => ['required', 'string'],
             'data.status' => ['required', 'string'],
@@ -31,7 +31,13 @@ class StorePaymentRequest extends FormRequest
             'data.payment_channel_type'   => ['nullable', 'string'],
             'data.is_own_funds_transfer'  => ['boolean'],
             'data.is_advance_transaction' => ['boolean'],
-            'data.reference'              => ['nullable', 'string', 'max:255'],
+            'data.reference'              => ['nullable', 'string'],
+            'data.full_reference'              => ['nullable', 'string'],
+            'data.valued_at'    => ['nullable', 'date'],
+            'data.created_at'   => ['nullable', 'date'],
+            'data.completed_at' => ['nullable', 'date'],
+            'data.customer_id'        => ['nullable', 'integer'],
+            'data.business_profile_id'=> ['nullable', 'string', 'max:90'],
 
             // --- PAYER ---
             'data.payer.name'                 => ['required', 'string'],
@@ -39,6 +45,7 @@ class StorePaymentRequest extends FormRequest
             'data.payer.iban'                 => ['nullable', 'string'],
             'data.payer.wallet_id'            => ['nullable', 'string'],
             'data.payer.business_profile_id'  => ['nullable', 'string'],
+            'data.payee.beneficiary_id' => ['nullable', 'string'],
 
             // payer.bank.*
             'data.payer.bank_name'            => ['nullable', 'string'],

@@ -23,15 +23,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $currency
  *
  * @property string|null $wallet_id
+ * @property string|null $external_beneficiary_id
+ * @property string|null $external_beneficiary_account_id
  * @property string|null $payment_execution_type
  * @property string|null $payment_channel_type
  * @property string|null $vendor
+ * @property bool $is_own_funds_transfer
+ * @property bool $is_advance_transaction
  *
  * @property string|null $full_reference
  * @property string|null $reference
  * @property Carbon|null $valued_at
  * @property Carbon|null $created_at_magma
  * @property Carbon|null $completed_at_magma
+ *
+ * @property int|null $customer_id
+ * @property string|null $business_profile_id
  *
  * @property string|null $payee_name
  * @property string|null $payee_iban
@@ -62,6 +69,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
+ * @property-read Payment $payment
+ *
  * @method static Builder|MagmaPaymentRequest newModelQuery()
  * @method static Builder|MagmaPaymentRequest newQuery()
  * @method static Builder|MagmaPaymentRequest query()
@@ -82,15 +91,23 @@ class MagmaPaymentRequest extends Model
         'currency',
 
         'wallet_id',
+        'external_beneficiary_id',
+        'external_beneficiary_account_id',
         'payment_execution_type',
         'payment_channel_type',
         'vendor',
+
+        'is_own_funds_transfer',
+        'is_advance_transaction',
 
         'full_reference',
         'reference',
         'valued_at',
         'created_at_magma',
         'completed_at_magma',
+
+        'customer_id',
+        'business_profile_id',
 
         'payee_name',
         'payee_iban',
@@ -119,13 +136,13 @@ class MagmaPaymentRequest extends Model
         'status',
     ];
 
-    /**
-     * Касты типов.
-     */
     protected $casts = [
-        'valued_at' => 'datetime',
-        'created_at_magma' => 'datetime',
-        'completed_at_magma' => 'datetime',
+        'valued_at'         => 'datetime',
+        'created_at_magma'  => 'datetime',
+        'completed_at_magma'=> 'datetime',
+
+        'is_own_funds_transfer'  => 'bool',
+        'is_advance_transaction' => 'bool',
     ];
 
     public function payment(): HasOne

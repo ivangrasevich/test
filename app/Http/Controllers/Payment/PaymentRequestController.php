@@ -14,7 +14,6 @@ class PaymentRequestController extends Controller
     public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase): JsonResponse
     {
         $dto = ClientPaymentRequestData::from($request->validated()['data']);
-
         $payment = $useCase->execute($dto);
 
         return response()->json([

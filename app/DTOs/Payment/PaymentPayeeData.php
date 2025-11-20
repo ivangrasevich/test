@@ -15,6 +15,7 @@ final class PaymentPayeeData extends Data
         public string $iban,
         public ?string $account_number,
 
+        public ?string $beneficiary_id,
         public ?string $wallet_id,
         public ?string $bank_name,
         public ?string $sort_code,

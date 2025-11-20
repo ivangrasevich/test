@@ -10,7 +10,7 @@ final class ClientPaymentRequestData extends Data
     public function __construct(
         public string $key,
         public string $type,
-        public int $amount,
+        public float $amount,
         public string $currency,
         public string $vendor,
         public string $status,
@@ -20,9 +20,16 @@ final class ClientPaymentRequestData extends Data
         public ?string $beneficiary_id,
         public ?string $beneficiary_account_id,
         public ?string $payment_channel_type,
-        public bool $is_own_funds_transfer = false,
-        public bool $is_advance_transaction = false,
-        public ?string $reference = null,
+        public bool $is_own_funds_transfer,
+        public bool $is_advance_transaction,
+        public ?string $reference,
+        public ?string $full_reference,
+        public ?int $customer_id = null,
+        public ?string $business_profile_id = null,
+
+        public ?string $valued_at = null,
+        public ?string $created_at = null,
+        public ?string $completed_at = null,
 
         public ?PaymentPayerData $payer = null,
         public ?PaymentPayeeData $payee = null,

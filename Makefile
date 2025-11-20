@@ -33,3 +33,9 @@ fix:
 
 refresh:
 	docker compose exec php php artisan migrate:fresh --seed
+
+clear: ## clear all laravel caches
+	$(DC) exec $(PHP) php artisan cache:clear
+	$(DC) exec $(PHP) php artisan config:clear
+	$(DC) exec $(PHP) php artisan route:clear
+	$(DC) exec $(PHP) php artisan view:clear

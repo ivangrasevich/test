@@ -22,8 +22,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $postcode
  * @property string|null $country
  *
- * @property bool $is_primary
- *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -48,7 +46,6 @@ class BeneficiaryAddress extends Model
     ];
 
     protected $casts = [
-        'is_primary' => 'bool',
     ];
 
     public function beneficiary(): BelongsTo
