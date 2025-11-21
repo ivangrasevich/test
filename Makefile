@@ -39,3 +39,8 @@ clear: ## clear all laravel caches
 	$(DC) exec $(PHP) php artisan config:clear
 	$(DC) exec $(PHP) php artisan route:clear
 	$(DC) exec $(PHP) php artisan view:clear
+
+init:      ## init project: .env, composer install, npm install
+	@test -f .env || cp .env.example .env
+	$(MAKE) composer-install
+	npm install
