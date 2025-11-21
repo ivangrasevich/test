@@ -33,3 +33,8 @@ fix:
 
 refresh:
 	docker compose exec php php artisan migrate:fresh --seed
+
+init:      ## init project: .env, composer install, npm install
+	@test -f .env || cp .env.example .env
+	$(MAKE) composer-install
+	npm install
