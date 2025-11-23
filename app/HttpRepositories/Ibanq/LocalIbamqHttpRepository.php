@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\HttpRepositories\Ibanq;
 
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponseDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletsListResponseDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 
-final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
+final class LocalIbamqHttpRepository
 {
-    public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsListResponseDTO
+    public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsResponseList
     {
         // имитация реального ответа /api/wallets
         $response = [
@@ -44,10 +44,10 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
             ],
         ];
 
-        return IbanqWalletsListResponseDTO::from($response);
+        return IbanqWalletsResponseList::from($response);
     }
 
-    public function wallet(string $walletId): IbanqWalletResponseDTO
+    public function wallet(string $walletId): IbanqWalletResponse
     {
         // имитация ответа /api/wallets/{id}
         $map = [
@@ -86,6 +86,6 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
             'name'     => 'Mock Wallet',
         ];
 
-        return IbanqWalletResponseDTO::from($payload);
+        return IbanqWalletResponse::from($payload);
     }
 }

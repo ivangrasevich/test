@@ -9,12 +9,12 @@ use Illuminate\Support\Facades\Cache;
 use App\Exceptions\IbanqClientException;
 use App\Exceptions\IbanqServerException;
 use Illuminate\Http\Client\PendingRequest;
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponseDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletsListResponseDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 
 class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 {
-    public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsListResponseDTO
+    public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsResponseList
     {
         $response = $this->baseRequest()->get('/api/wallets', [
                 'offset' => $offset,
@@ -23,35 +23,35 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
         $this->handleResponseErrors($response);
 
-        return IbanqWalletsListResponseDTO::from($response->json());
+        return IbanqWalletsResponseList::from($response->json());
     }
 
-    public function wallet(string $walletId): IbanqWalletResponseDTO
+    public function wallet(string $walletId): IbanqWalletResponse
     {
         $response = $this->baseRequest()->get("/api/wallets/{$walletId}");
 
         $this->handleResponseErrors($response);
 
-        return IbanqWalletResponseDTO::from($response->json());
+        return IbanqWalletResponse::from($response->json());
     }
 
-    public function listWallets(array $query = []): IbanqWalletsListResponseDTO
+    public function listWallets(array $query = []): IbanqWalletsResponseList
     {
         $response = $this->baseRequest()->get('/wallets', $query);
         $this->handleResponseErrors($response);
 
-        return IbanqWalletsListResponseDTO::from($response->json());
+        return IbanqWalletsResponseList::from($response->json());
     }
 
     /**
      * GET /wallets/{walletId}  (viewBalances / view details and balances).
      */
-    public function viewWallet(string $walletId): IbanqWalletResponseDTO
+    public function viewWallet(string $walletId): IbanqWalletResponse
     {
         $response = $this->baseRequest()->get("/wallets/{$walletId}");
         $this->handleResponseErrors($response);
 
-        return IbanqWalletResponseDTO::from($response->json());
+        return IbanqWalletResponse::from($response->json());
     }
 
     /**

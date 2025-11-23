@@ -5,10 +5,10 @@ namespace App\HttpRepositories\Ibanq\Responses;
 
 use Spatie\LaravelData\Data;
 
-final class IbanqWalletsListResponseDTO extends Data
+final class IbanqBeneficiaryAccountListResponse extends Data
 {
     public function __construct(
-        public ?IbanqWalletResponseDTO $data,
+        public ?IbanqBeneficiaryAccountResponse $data,
         public int $total,
         public int $offset,
         public int $limit,

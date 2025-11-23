@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $ifx_beneficiary_id
  *
  * @property string $beneficiary_type
+ * @property string $provider
  * @property string|null $first_names
  * @property string|null $last_name
  * @property string|null $company_name

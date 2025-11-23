@@ -2,40 +2,34 @@
 
 declare(strict_types=1);
 
-namespace App\UseCases;
+namespace App\UseCases\Payments;
 
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\DB;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
+use App\Jobs\Payments\PreparePaymentJob;
 use App\DTOs\Payment\ClientPaymentRequestData;
 
-final class CreatePaymentRequestUseCase
+class CreatePaymentRequestUseCase
 {
     public function execute(ClientPaymentRequestData $dto): Payment
     {
         return DB::transaction(function () use ($dto): Payment {
-            // 1. Идемпотентно создаём/обновляем MagmaPaymentRequest
             $magma = MagmaPaymentRequest::query()->where('external_key', $dto->key)->first();
 
-            if ($magma === null) {
-                $magma = new MagmaPaymentRequest();
-                $magma->external_key = $dto->key;
-                $magma->status = PaymentStatusEnum::NEW->value; // первый раз увидели этот платёж
+            if (!empty($magma)) {
+                throw new BusinessException('Payment with this external_key already exists');
             }
 
+            $magma = new MagmaPaymentRequest();
+            $magma->external_key = $dto->key;
+            $magma->status = PaymentStatusEnum::NEW->value;
             $this->fillMagmaPaymentRequest($magma, $dto);
             $magma->save();
 
-            // 2. Идемпотентность: если payment уже есть – возвращаем его
-            $payment = $magma->payment;
-
-            if ($payment !== null) {
-                return $payment;
-            }
-
-            // 3. Создаём новый Payment в статусе NEW
             $payment = new Payment();
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
@@ -45,7 +39,7 @@ final class CreatePaymentRequestUseCase
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 
-            // 4. Здесь позже можно задиспатчить фоновые задачи (PreparePaymentTask и т.п.)
+            PreparePaymentJob::dispatch($payment->id);
 
             return $payment;
         });

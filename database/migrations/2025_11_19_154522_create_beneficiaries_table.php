@@ -22,15 +22,16 @@ return new class extends Migration
                 ->unique();
 
             // Тип бенефициара в IFX: individual / corporate
-            $table->string('beneficiary_type', 32); // "individual" | "corporate"
+            $table->string('beneficiary_type', 32);
+            $table->string('provider', 32);
 
             // IFX individual
-            $table->string('first_names', 255)->nullable();
-            $table->string('last_name', 255)->nullable();
+            $table->string('first_names', 150)->nullable();
+            $table->string('last_name', 150)->nullable();
 
             // IFX corporate (и общее отображаемое имя)
-            $table->string('company_name', 255)->nullable();
-            $table->string('name', 255); // display name (можно брать из payee.name / company_name)
+            $table->string('company_name', 150)->nullable();
+            $table->string('name', 150);
 
             // Контактные данные / идемпотентность IFX
             $table->string('unique_reference', 128)->nullable()->unique();
@@ -38,18 +39,18 @@ return new class extends Migration
             $table->string('email', 255)->nullable();
 
             // Статус синхронизации с внешней системой (IFX)
-            $table->string('status', 64)->default('local_only'); // LOCAL_ONLY / SYNC_PENDING / SYNCED / SYNC_FAILED
+            $table->string('status', 64)->default('local_only');
 
             $table->timestamps();
 
             $table->index('status', 'idx_beneficiaries_status');
+            $table->index('provider', 'idx_beneficiaries_provider');
 
             $table->index(
                 ['beneficiary_type', 'first_names', 'last_name', 'company_name'],
                 'idx_beneficiaries_name_search'
             );
         });
-
     }
 
     /**

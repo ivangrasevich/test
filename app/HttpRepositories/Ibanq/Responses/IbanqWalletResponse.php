@@ -6,7 +6,7 @@ namespace App\HttpRepositories\Ibanq\Responses;
 
 use Spatie\LaravelData\Data;
 
-final class IbanqWalletResponseDTO extends Data
+final class IbanqWalletResponse extends Data
 {
     public function __construct(
         public string $id,

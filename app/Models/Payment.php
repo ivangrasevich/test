@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property int $id
  * @property int $magma_payment_request_id
- * @property int $beneficiary_account_id
+ * @property int|null $beneficiary_account_id
  *
  * @property string|null $ifx_payment_id
  * @property string|null $ifx_batch_id

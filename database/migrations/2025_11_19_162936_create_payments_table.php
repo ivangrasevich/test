@@ -20,7 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('magma_payment_request_id');
 
             // Связь с аккаунтом бенефициара (наш локальный ID)
-            $table->unsignedBigInteger('beneficiary_account_id');
+            $table->unsignedBigInteger('beneficiary_account_id')->nullable();
 
             // Внешние идентификаторы IFX
             $table->string('ifx_payment_id', 64)
