@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\HttpRepositories\Ibanq;
 
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
@@ -38,7 +39,7 @@ interface IbanqHttpRepositoryInterface
 
     public function deleteBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): void;
 
-    public function createPayment(array $payload): string;
+    public function createPayment(CreatePaymentRequestDTO $payload): string;
 
     public function listPayments(array $filters = []): array;
 

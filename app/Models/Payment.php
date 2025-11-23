@@ -50,7 +50,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $ifx_status
  *
  * @property string|null $error_code
- * @property string|null $error_message
  *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
