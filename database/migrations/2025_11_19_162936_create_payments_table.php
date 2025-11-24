@@ -16,10 +16,7 @@ return new class extends Migration
         Schema::create('payments', function (Blueprint $table) {
             $table->bigIncrements('id');
 
-            // Связь с входящим запросом из Magma
             $table->unsignedBigInteger('magma_payment_request_id');
-
-            // Связь с аккаунтом бенефициара (наш локальный ID)
             $table->unsignedBigInteger('beneficiary_account_id')->nullable();
 
             // Внешние идентификаторы IFX
@@ -64,14 +61,10 @@ return new class extends Migration
             $table->string('ultimate_debtor_postcode', 64)->nullable();
 
             // Наш внутренний статус процесса (оркестрация)
-            $table->string('status', 64)->default('new');   // NEW / ... / PAYMENT_CREATE_PENDING / PAYMENT_CREATED / FAILED
+            $table->string('status', 64)->default('new');
 
             // Статус на стороне IFX (из детального респонса)
-            $table->string('ifx_status', 64)->nullable();   // pending_approval / completed / failed и т.п.
-
-            // Ошибки при создании платежа/апдейте статуса
-            $table->string('error_code', 64)->nullable();
-            $table->string('error_message', 255)->nullable();
+            $table->string('ifx_status', 64)->nullable();
 
             $table->timestamps();
 

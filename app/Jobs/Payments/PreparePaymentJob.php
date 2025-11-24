@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Jobs\Payments;
 
-use Throwable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Queue\InteractsWithQueue;
@@ -23,13 +22,11 @@ class PreparePaymentJob implements ShouldQueue
     ) {
     }
 
+    /**
+     * @throws \Throwable
+     */
     public function handle(PreparePaymentUseCase $paymentsUseCase): void
     {
         $paymentsUseCase->execute($this->paymentId);
-    }
-
-    public function failed(Throwable $exception): void
-    {
-        parent::failed($exception);
     }
 }

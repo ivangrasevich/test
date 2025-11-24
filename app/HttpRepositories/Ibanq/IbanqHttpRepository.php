@@ -11,6 +11,9 @@ use App\Exceptions\IbanqServerException;
 use Illuminate\Http\Client\PendingRequest;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
+use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
+use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
 
 class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 {
@@ -75,12 +78,12 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     /**
      * GET /beneficiaries  (listBeneficiaries).
      */
-    public function listBeneficiaries(array $filters = []): array
+    public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList
     {
         $response = $this->baseRequest()->get('/beneficiaries', $filters);
         $this->handleResponseErrors($response);
 
-        return $response->json();
+        return IbanqBeneficiariesResponseList::from($response->json());
     }
 
     /**
@@ -133,10 +136,10 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     /**
      * GET /beneficiaries/{beneficiaryId}/accounts  (listBeneficiaryAccounts).
      */
-    public function listBeneficiaryAccounts(string $beneficiaryId, array $filters = []): array
+    public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array
     {
         $response = $this->baseRequest()
-            ->get("/beneficiaries/{$beneficiaryId}/accounts", $filters);
+            ->get("/beneficiaries/{$beneficiaryId}/accounts", $dto);
 
         $this->handleResponseErrors($response);
 
@@ -180,13 +183,11 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         string $beneficiaryAccountId,
         array $payload
     ): void {
-        $response = $this->baseRequest()
+        $this->baseRequest()
             ->patch(
                 "/v2/beneficiaries/{$beneficiaryId}/accounts/{$beneficiaryAccountId}",
                 $payload
             );
-
-        $this->handleResponseErrors($response);
     }
 
     /**
@@ -264,7 +265,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     {
         $token = $this->getToken();
 
-        return Http::baseUrl(config('services.ibanq'))
+        return Http::baseUrl(config('services.ibanq.domain_api'))
             ->acceptJson()
             ->asJson()
             ->withHeaders(['Authorization' => 'Bearer ' . $token])
@@ -283,7 +284,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
             $response = Http::asForm()
                 ->acceptJson()
-                ->post($cfg['domain_auth'] . '/oauth/token', [
+                ->post($cfg['domain_api'] . '/oauth/token', [
                 'grant_type'    => 'password',
                 'client_id'     => $cfg['client_id'],
                 'client_secret' => $cfg['client_secret'],

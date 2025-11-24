@@ -40,8 +40,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int|null $customer_id
  * @property string|null $business_profile_id
  *
- * @property string|null $payee_name
- * @property string|null $payee_iban
+ * @property string $payee_name
+ * @property string $payee_iban
  * @property string|null $payee_bank_name
  * @property string|null $payee_bank_country
  * @property string|null $payee_swift_code

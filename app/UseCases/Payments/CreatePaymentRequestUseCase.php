@@ -1,5 +1,4 @@
 <?php
-
 declare(strict_types=1);
 
 namespace App\UseCases\Payments;
@@ -123,7 +122,7 @@ class CreatePaymentRequestUseCase
      */
     private function parseDateTime(?string $value): ?Carbon
     {
-        if ($value === null || $value === '') {
+        if (empty($value)) {
             return null;
         }
 

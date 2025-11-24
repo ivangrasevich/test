@@ -3,48 +3,68 @@ declare(strict_types=1);
 
 namespace App\HttpRepositories\Ibanq;
 
-use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
+use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
 
 interface IbanqHttpRepositoryInterface
 {
-    public function listWallets(array $query = []): IbanqWalletsResponseList;
+    public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsResponseList;
 
-    public function viewWallet(string $walletId): IbanqWalletResponse;
-
-    public function viewWalletTransactions(string $walletId, array $query = []): array;
+    public function wallet(string $id): IbanqWalletResponse;
 
     public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList;
 
-    public function createBeneficiary(CreateBeneficiariesRequestDTO $beneficiariesRequestDTO): string;
+    public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string;
 
-    public function viewBeneficiary(string $beneficiaryId): array;
+    public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array;
 
-    public function updateBeneficiary(string $beneficiaryId, array $payload): void;
+    public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string;
 
-    public function deleteBeneficiary(string $beneficiaryId): void;
+    public function createPayment(CreatePaymentRequestDTO $dto): array;
 
-    public function listBeneficiaryAccounts(ListBeneficiariesAccountsRequestDTO $beneficiaryId): array;
-
-    public function addBeneficiaryAccount(string $beneficiaryId, array $payload): string;
-
-    public function viewBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): array;
-
-    public function updateBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId, array $payload): void;
-
-    public function deleteBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): void;
-
-    public function createPayment(CreatePaymentRequestDTO $payload): string;
-
-    public function listPayments(array $filters = []): array;
-
-    public function viewPayment(string $paymentId): array;
+    public function viewPayment(string $id): array;
 }
+
+//interface IbanqHttpRepositoryInterface
+//{
+//    public function listWallets(array $query = []): IbanqWalletsResponseList;
+//
+//    public function viewWallet(string $walletId): IbanqWalletResponse;
+//
+//    public function viewWalletTransactions(string $walletId, array $query = []): array;
+//
+//    public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList;
+//
+//    public function createBeneficiary(CreateBeneficiariesRequestDTO $beneficiariesRequestDTO): string;
+//
+//    public function viewBeneficiary(string $beneficiaryId): array;
+//
+//    public function updateBeneficiary(string $beneficiaryId, array $payload): void;
+//
+//    public function deleteBeneficiary(string $beneficiaryId): void;
+//
+//    public function listBeneficiaryAccounts(ListBeneficiariesAccountsRequestDTO $beneficiaryId): array;
+//
+//    public function addBeneficiaryAccount(string $beneficiaryId, array $payload): string;
+//
+//    public function viewBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): array;
+//
+//    public function updateBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId, array $payload): void;
+//
+//    public function deleteBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): void;
+//
+//    public function createPayment(CreatePaymentRequestDTO $payload): string;
+//
+//    public function listPayments(array $filters = []): array;
+//
+//    public function viewPayment(string $paymentId): array;
+//}
 
 //Давай перейдем к реализации. Я уже создал job
 //
