@@ -26,7 +26,8 @@ readonly class PreparePaymentUseCase
 {
     public function __construct(
         private IbanqHttpRepositoryInterface $ibanq,
-    ) {
+    )
+    {
     }
 
     public function execute(int $paymentId): void
@@ -154,7 +155,6 @@ readonly class PreparePaymentUseCase
 
     private function ensureBeneficiary(PreparedPaymentContext $ctx): Beneficiary
     {
-        /** @var Beneficiary|null $beneficiary */
         $beneficiary = Beneficiary::query()
             ->where('unique_reference', $ctx->uniqueReference)
             ->first();
@@ -238,19 +238,13 @@ readonly class PreparePaymentUseCase
 
         $response = $this->ibanq->listBeneficiaries($filters);
 
-        $first = $response->data[0] ?? null;
-        if (!$first) {
-            return null;
+        foreach ($response->data ?? [] as $item) {
+            if ($item->uniqueReference === $ctx->uniqueReference) {
+                return ['id' => $item->id];
+            }
         }
 
-        // важно: сверяем uniqueReference, иначе можем подобрать "левого" бенефициара
-        if ($first->uniqueReference !== $ctx->uniqueReference) {
-            return null;
-        } //todo утт берет первый хотя идет массив  Надо с массива вытащить нужный
-
-        return [
-            'id'              => $first->id,
-        ];
+        return null;
     }
 
     private function createBeneficiaryCompletelyNew(PreparedPaymentContext $ctx): Beneficiary
@@ -289,7 +283,8 @@ readonly class PreparePaymentUseCase
     private function createBeneficiaryInIbanqFromLocal(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): Beneficiary {
+    ): Beneficiary
+    {
         try {
             $ibanqId = $this->createBeneficiaryInIbanq($ctx);
 
@@ -338,7 +333,8 @@ readonly class PreparePaymentUseCase
     private function ensureBeneficiaryAccount(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): BeneficiaryAccount {
+    ): BeneficiaryAccount
+    {
         $account = BeneficiaryAccount::query()
             ->where('beneficiary_id', $beneficiary->id)
             ->where('iban', $ctx->iban)
@@ -356,7 +352,8 @@ readonly class PreparePaymentUseCase
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx,
-    ): BeneficiaryAccount {
+    ): BeneficiaryAccount
+    {
         if ($account->status === SyncStatusEnum::SYNCED->value && $account->ifx_account_id) {
             return $account;
         }
@@ -389,7 +386,8 @@ readonly class PreparePaymentUseCase
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx,
         ?BeneficiaryAccount $existing = null,
-    ): BeneficiaryAccount {
+    ): BeneficiaryAccount
+    {
         return DB::transaction(function () use ($beneficiary, $ctx, $existing): BeneficiaryAccount {
             $account = $existing ?? new BeneficiaryAccount();
 
@@ -441,7 +439,8 @@ readonly class PreparePaymentUseCase
     private function findAccountInIbanq(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array {
+    ): ?array
+    {
         $beneficiaryId = $beneficiary->ifx_beneficiary_id;
         if ($beneficiaryId === null) {
             return null;

@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 final class IbanqBeneficiariesResponseList extends Data
 {
     public function __construct(
-        /** @var IbanqBeneficiariesResponse[] $data */
-        public array $data,
+        /** @var ?IbanqBeneficiariesResponse[] $data */
+        public ?array $data,
     ) {}
 }
