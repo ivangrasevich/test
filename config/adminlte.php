@@ -339,22 +339,22 @@ return [
             ],
         ],
         [
-            'text'   => 'bank',
+            'text'   => 'Bank',
             'icon'   => 'fas fa-university',
             'submenu'=> [
+//                [
+//                    'text'        => 'Wallet',
+//                    'url'         => 'admin/wallet',
+//                    'icon'        => 'fas fa-wallet',
+//                    'key'         => 'variables',
+//                    'active'      => ['admin/wallet/*'],
+//                ],
                 [
-                    'text'        => 'Wallet',
-                    'url'         => 'admin/wallet',
-                    'icon'        => 'fas fa-wallet',
-                    'key'         => 'variables',
-                    'active'      => ['admin/wallet/*'],
-                ],
-                [
-                    'text'        => 'Transactions',
-                    'url'         => 'admin/variables',
+                    'text'        => 'Payments',
+                    'url'         => 'admin/payments',
                     'icon'        => 'fas fa-exchange-alt',
                     'key'         => 'variables',
-                    'active'      => ['admin/translators/*'],
+                    'active'      => ['admin/payments/*'],
                 ],
 //                [
 //                    'text'   => 'bank_cards',

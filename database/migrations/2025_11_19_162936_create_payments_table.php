@@ -28,12 +28,11 @@ return new class extends Migration
                 ->nullable()
                 ->index();  // IFX batchId из реквеста/респонса
 
-            // Основные данные платежа (мы храним в минорных единицах)
-            $table->bigInteger('amount');     // 123.45 -> 12345, конвертация в коде
-            $table->string('currency', 32);   // "GBP"
+            $table->bigInteger('amount');
+            $table->string('currency', 32);
+            $table->string('type', 32)->index();
 
             $table->string('reference', 255)->nullable(); // IFX: reference
-            // full_reference можно оставить под Magma, если нужно:
             $table->string('full_reference', 255)->nullable();
 
             // IFX: sendOn, arriveBy

@@ -9,5 +9,3 @@ Route::prefix('payments')->group(function () {
     Route::post('/request', [PaymentRequestController::class, 'store']);
 });
 
-Route::get('payment/{payment}', [PaymentController::class, 'show'])
-    ->name('show');

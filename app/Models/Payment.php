@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property int $amount
  * @property string $currency
+ * @property string $type
  *
  * @property string|null $reference
  * @property string|null $full_reference
@@ -76,6 +77,7 @@ class Payment extends Model
         'amount',
         'currency',
 
+        'type',
         'reference',
         'full_reference',
 
@@ -102,8 +104,6 @@ class Payment extends Model
         'status',
         'ifx_status',
 
-        'error_code',
-        'error_message',
     ];
 
     /**

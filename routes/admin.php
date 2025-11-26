@@ -24,12 +24,12 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             ->only(['index', 'store']);
 
         Route::prefix('payments')->name('payments.')->group(static function () {
-                Route::get('/', [PaymentController::class, 'index'])->name('index');
-                Route::get('{payment_id}', [PaymentController::class, 'show'])->name('show');
-                Route::get('{payment_id}/edit', [PaymentController::class, 'edit'])->name('edit');
-                Route::put('{payment_id}', [PaymentController::class, 'update'])->name('update');
-                Route::post('{payment_id}/approve', [PaymentController::class, 'approve'])->name('approve');
-            });
+            Route::get('/', [PaymentController::class, 'index'])->name('index');
+            Route::get('{payment}', [PaymentController::class, 'edit'])->name('edit');
+
+            Route::put('{payment}', [PaymentController::class, 'update'])->name('update');
+            Route::post('{payment}/approve', [PaymentController::class, 'approve'])->name('approve');
+        });
     });
 
 Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');

@@ -52,6 +52,7 @@ class Beneficiary extends Model
         'last_name',
         'company_name',
         'name',
+        'provider',
 
         'unique_reference',
         'phone',
