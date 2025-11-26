@@ -24,6 +24,7 @@ final class ClientPaymentRequestData extends Data
         public bool $is_advance_transaction,
         public ?string $reference,
         public ?string $full_reference,
+        public ?string $company_name,
         public ?int $customer_id = null,
         public ?string $business_profile_id = null,
 

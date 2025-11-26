@@ -3,14 +3,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Requests\Payment\UpdatePaymentRequest;
-use App\Models\Payment; use Illuminate\Http\Request;
-use App\Enums\PaymentStatusEnum;
+use App\Models\Payment;
+use Illuminate\Http\Request; use App\Enums\PaymentStatusEnum;
 use Illuminate\Contracts\View\View;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\Foundation\Application;
+use App\Http\Requests\Payment\UpdatePaymentRequest;
 
 final class PaymentController extends Controller
 {
@@ -117,7 +117,6 @@ final class PaymentController extends Controller
         return redirect()
             ->route('admin.' . $this->module . '.edit', $payment);
     }
-
 
 //    /**
 //     * 3) Аппрув платежа и отправка в IFX.

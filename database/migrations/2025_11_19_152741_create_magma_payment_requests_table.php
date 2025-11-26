@@ -40,6 +40,7 @@ return new class extends Migration
             $table->boolean('is_advance_transaction')->default(false);
 
             $table->string('full_reference', 255)->nullable();
+            $table->string('company_name', 255)->nullable();
             $table->string('reference', 255)->nullable();
             $table->dateTime('valued_at')->nullable();
             $table->dateTime('created_at_magma')->nullable();

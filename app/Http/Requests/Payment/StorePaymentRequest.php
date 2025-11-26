@@ -33,6 +33,7 @@ class StorePaymentRequest extends FormRequest
             'data.is_advance_transaction' => ['boolean'],
             'data.reference'              => ['nullable', 'string'],
             'data.full_reference'              => ['nullable', 'string'],
+            'data.company_name'              => ['nullable', 'string'],
             'data.valued_at'    => ['nullable', 'date'],
             'data.created_at'   => ['nullable', 'date'],
             'data.completed_at' => ['nullable', 'date'],

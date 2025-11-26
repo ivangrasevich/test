@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property string|null $full_reference
  * @property string|null $reference
+ * @property string|null $company_name
  * @property Carbon|null $valued_at
  * @property Carbon|null $created_at_magma
  * @property Carbon|null $completed_at_magma
@@ -102,6 +103,7 @@ class MagmaPaymentRequest extends Model
 
         'full_reference',
         'reference',
+        'company_name',
         'valued_at',
         'created_at_magma',
         'completed_at_magma',

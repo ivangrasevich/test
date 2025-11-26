@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Payment;
 
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePaymentRequest extends FormRequest
