@@ -35,7 +35,7 @@ class CreatePaymentRequestUseCase
             $payment->currency = $dto->currency;
             $payment->type = $dto->type;
             $payment->reference = $dto->reference;
-            $payment->full_reference = $dto->full_reference;
+            $payment->full_reference = $dto->full_reference; // можно реф 2 вмесо него
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 

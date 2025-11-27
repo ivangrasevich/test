@@ -10,15 +10,14 @@ use App\HttpRepositories\Ibanq\Responses\IbanqAddressDTO;
 final class CreateBeneficiariesRequestDTO extends Data
 {
     public function __construct(
-        public ?string $firstName,
-        public ?string $lastName,
+        public ?string $firstName = null,
+        public ?string $lastName = null,
         public ?string $name,
-        public string $country,
+        public string $type,
+        public ?string $customerReference,
         public ?string $email = null,
         public ?string $phone = null,
         public ?string $uniqueReference = null,
-        public ?string $dateOfBirth = null,
-        public ?string $countryOfBirth = null,
-        public ?IbanqAddressDTO $address = null,
+        public IbanqAddressDTO $address,
     ) {}
 }
