@@ -31,9 +31,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property bool $is_own_funds_transfer
  * @property bool $is_advance_transaction
  *
- * @property string|null $full_reference
- * @property string|null $reference
  * @property string|null $company_name
+ * @property string|null $reference
+ * @property string|null $reference_2
  * @property Carbon|null $valued_at
  * @property Carbon|null $created_at_magma
  * @property Carbon|null $completed_at_magma
@@ -41,12 +41,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int|null $customer_id
  * @property string|null $business_profile_id
  *
- * @property string $payee_name
- * @property string $payee_iban
+ * @property string|null $payee_name
+ * @property string|null $payee_iban
  * @property string|null $payee_bank_name
  * @property string|null $payee_bank_country
  * @property string|null $payee_swift_code
  * @property string|null $payee_profile_type
+ * @property string|null $payee_account_holder
+ * @property string|null $payee_account_number
  * @property string|null $payee_address_country
  * @property string|null $payee_address_city
  * @property string|null $payee_address_post_code
@@ -70,7 +72,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
- * @property-read Payment $payment
+ * @property-read Payment|null $payment
  *
  * @method static Builder|MagmaPaymentRequest newModelQuery()
  * @method static Builder|MagmaPaymentRequest newQuery()
@@ -80,9 +82,6 @@ class MagmaPaymentRequest extends Model
 {
     use HasFactory;
 
-    /**
-     * Массово заполняемые поля.
-     */
     protected $fillable = [
         'external_key',
         'external_type',
@@ -101,9 +100,9 @@ class MagmaPaymentRequest extends Model
         'is_own_funds_transfer',
         'is_advance_transaction',
 
-        'full_reference',
-        'reference',
         'company_name',
+        'reference',
+        'reference_2',
         'valued_at',
         'created_at_magma',
         'completed_at_magma',
@@ -117,6 +116,8 @@ class MagmaPaymentRequest extends Model
         'payee_bank_country',
         'payee_swift_code',
         'payee_profile_type',
+        'payee_account_holder',
+        'payee_account_number',
         'payee_address_country',
         'payee_address_city',
         'payee_address_post_code',
@@ -139,9 +140,9 @@ class MagmaPaymentRequest extends Model
     ];
 
     protected $casts = [
-        'valued_at'         => 'datetime',
-        'created_at_magma'  => 'datetime',
-        'completed_at_magma'=> 'datetime',
+        'valued_at'          => 'datetime',
+        'created_at_magma'   => 'datetime',
+        'completed_at_magma' => 'datetime',
 
         'is_own_funds_transfer'  => 'bool',
         'is_advance_transaction' => 'bool',

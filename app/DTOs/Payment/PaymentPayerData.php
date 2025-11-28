@@ -9,12 +9,15 @@ final class PaymentPayerData extends Data
 {
     public function __construct(
         public string $name,
+
+        // В одном случае приходит profile_type, в другом type
         public ?string $profile_type,
+        public ?string $type,
+
         public ?string $iban,
         public ?string $wallet_id,
         public ?string $business_profile_id,
 
-        // bank_* из data.payer.*
         public ?string $bank_name,
         public ?string $sort_code,
         public ?string $swift_code,

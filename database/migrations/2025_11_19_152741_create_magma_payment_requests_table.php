@@ -72,7 +72,7 @@ return new class extends Migration
             $table->string('payer_bank_name', 255)->nullable();
             $table->string('payer_bank_country')->nullable();
             $table->string('payer_wallet_id', 90)->nullable();
-            $table->string('payer_type', 64)->nullable();
+            $table->string('payer_profile_type', 64)->nullable();
 
             $table->string('payer_address_country', 10)->nullable();
             $table->string('payer_address_city', 128)->nullable();
@@ -92,6 +92,8 @@ return new class extends Migration
             $table->index('external_beneficiary_account_id', 'idx_magma_payment_requests_ext_ben_acc_id');
             $table->index('customer_id', 'idx_magma_payment_requests_customer_id');
             $table->index('business_profile_id', 'idx_magma_payment_requests_business_profile_id');
+            $table->index('payee_profile_type', 'idx_magma_payment_requests_payee_profile_type');
+
         });
     }
 

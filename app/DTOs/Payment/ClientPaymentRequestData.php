@@ -22,18 +22,22 @@ final class ClientPaymentRequestData extends Data
         public ?string $payment_channel_type,
         public bool $is_own_funds_transfer,
         public bool $is_advance_transaction,
+
         public ?string $reference,
+        public ?string $reference_2,
+        // full_reference можно оставить, но он не мапится в колонку
         public ?string $full_reference,
+
         public ?string $company_name,
-        public ?int $customer_id = null,
-        public ?string $business_profile_id = null,
+        public ?int $customer_id,
+        public ?string $business_profile_id,
 
-        public ?string $valued_at = null,
-        public ?string $created_at = null,
-        public ?string $completed_at = null,
+        public ?string $valued_at,
+        public ?string $created_at,
+        public ?string $completed_at,
 
-        public ?PaymentPayerData $payer = null,
-        public ?PaymentPayeeData $payee = null,
+        public ?PaymentPayerData $payer,
+        public ?PaymentPayeeData $payee,
     ) {
     }
 }

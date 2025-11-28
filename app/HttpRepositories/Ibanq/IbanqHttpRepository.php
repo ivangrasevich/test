@@ -10,13 +10,13 @@ use App\Exceptions\IbanqClientException;
 use App\Exceptions\IbanqServerException;
 use Illuminate\Http\Client\PendingRequest;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
-use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
 
 class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 {
@@ -77,18 +77,18 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * GET /beneficiaries (listBeneficiaries)
+     * GET /beneficiaries (listBeneficiaries).
      */
     public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList
     {
-        $response = $this->baseRequest()->get("/beneficiaries");
+        $response = $this->baseRequest()->get('/beneficiaries');
         $this->handleResponseErrors($response);
 
         return IbanqBeneficiariesResponseList::from($response->json());
     }
 
     /**
-     * POST /v2/beneficiaries (createBeneficiaryV2)
+     * POST /v2/beneficiaries (createBeneficiaryV2).
      */
     public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string
     {
@@ -101,7 +101,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /beneficiaries/{beneficiaryId} (viewBeneficiary)
+     * GET /beneficiaries/{beneficiaryId} (viewBeneficiary).
      */
     public function viewBeneficiary(string $beneficiaryId): array
     {
@@ -112,7 +112,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * PATCH /v2/beneficiaries/{beneficiaryId} (updateBeneficiaryV2)
+     * PATCH /v2/beneficiaries/{beneficiaryId} (updateBeneficiaryV2).
      */
     public function updateBeneficiary(string $beneficiaryId, array $payload): void
     {
@@ -123,7 +123,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * DELETE /beneficiaries/{beneficiaryId} (deleteBeneficiary)
+     * DELETE /beneficiaries/{beneficiaryId} (deleteBeneficiary).
      */
     public function deleteBeneficiary(string $beneficiaryId): void
     {
@@ -138,7 +138,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * GET /beneficiaries/{beneficiaryId}/accounts (listBeneficiaryAccounts)
+     * GET /beneficiaries/{beneficiaryId}/accounts (listBeneficiaryAccounts).
      */
     public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array
     {
@@ -151,7 +151,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * POST /beneficiaries/{beneficiaryId}/accounts (addBeneficiaryAccountV2)
+     * POST /beneficiaries/{beneficiaryId}/accounts (addBeneficiaryAccountV2).
      */
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string
     {
@@ -166,7 +166,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
+     * GET /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}.
      */
     public function viewBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): array
     {
@@ -179,7 +179,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * PATCH /v2/beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
+     * PATCH /v2/beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}.
      */
     public function updateBeneficiaryAccount(
         string $beneficiaryId,
@@ -193,7 +193,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * DELETE /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
+     * DELETE /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}.
      */
     public function deleteBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): void
     {
@@ -208,7 +208,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * POST /v2/payments (createPaymentV2)
+     * POST /v2/payments (createPaymentV2).
      */
     public function createPayment(CreatePaymentRequestDTO $dto): string
     {
@@ -221,7 +221,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /payments (listPayments)
+     * GET /payments (listPayments).
      */
     public function listPayments(array $filters = []): array
     {
@@ -232,7 +232,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /payments/{paymentId} (viewPayment)
+     * GET /payments/{paymentId} (viewPayment).
      */
     public function viewPayment(string $id): array
     {

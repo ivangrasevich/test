@@ -322,6 +322,7 @@ readonly class PreparePaymentUseCase
             address: $addressDto,
         );
 dd($request);
+
         return $this->ibanq->createBeneficiary($request);
     }
 

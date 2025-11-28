@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $type
  *
  * @property string|null $reference
- * @property string|null $full_reference
+ * @property string|null $reference_2
  *
  * @property Carbon|null $send_on
  * @property Carbon|null $arrive_by
@@ -36,7 +36,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $purpose_code
  * @property string|null $invoice_number
  * @property Carbon|null $invoice_date
- * @property string|null $charity_number
  *
  * @property string|null $ultimate_debtor_name
  * @property string|null $ultimate_debtor_identification_number
@@ -54,7 +53,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $updated_at
  *
  * @property-read MagmaPaymentRequest $magmaPaymentRequest
- * @property-read BeneficiaryAccount $beneficiaryAccount
+ * @property-read BeneficiaryAccount|null $beneficiaryAccount
  *
  * @method static Builder|Payment newModelQuery()
  * @method static Builder|Payment newQuery()
@@ -64,9 +63,6 @@ class Payment extends Model
 {
     use HasFactory;
 
-    /**
-     * Массово заполняемые поля.
-     */
     protected $fillable = [
         'magma_payment_request_id',
         'beneficiary_account_id',
@@ -76,10 +72,10 @@ class Payment extends Model
 
         'amount',
         'currency',
-
         'type',
+
         'reference',
-        'full_reference',
+        'reference_2',
 
         'send_on',
         'arrive_by',
@@ -90,7 +86,6 @@ class Payment extends Model
         'purpose_code',
         'invoice_number',
         'invoice_date',
-        'charity_number',
 
         'ultimate_debtor_name',
         'ultimate_debtor_identification_number',
@@ -103,12 +98,8 @@ class Payment extends Model
 
         'status',
         'ifx_status',
-
     ];
 
-    /**
-     * Касты типов.
-     */
     protected $casts = [
         'send_on' => 'date',
         'arrive_by' => 'date',

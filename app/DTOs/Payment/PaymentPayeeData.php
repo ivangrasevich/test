@@ -12,7 +12,7 @@ final class PaymentPayeeData extends Data
         public string $profile_type,
         public ?string $business_profile_id,
         public string $account_holder,
-        public string $iban,
+        public ?string $iban,
         public ?string $account_number,
 
         public ?string $beneficiary_id,
