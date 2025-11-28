@@ -39,9 +39,9 @@ return new class extends Migration
             $table->boolean('is_own_funds_transfer')->default(false);
             $table->boolean('is_advance_transaction')->default(false);
 
-            $table->string('full_reference', 255)->nullable();
             $table->string('company_name', 255)->nullable();
             $table->string('reference', 255)->nullable();
+            $table->string('reference_2', 255)->nullable();
             $table->dateTime('valued_at')->nullable();
             $table->dateTime('created_at_magma')->nullable();
             $table->dateTime('completed_at_magma')->nullable();
@@ -57,6 +57,8 @@ return new class extends Migration
             $table->string('payee_bank_country')->nullable();
             $table->string('payee_swift_code', 64)->nullable()->index();
             $table->string('payee_profile_type', 64)->nullable();
+            $table->string('payee_account_holder', 255)->nullable();
+            $table->string('payee_account_number', 255)->nullable();
 
             $table->string('payee_address_country')->nullable();
             $table->string('payee_address_city', 128)->nullable();
@@ -70,7 +72,7 @@ return new class extends Migration
             $table->string('payer_bank_name', 255)->nullable();
             $table->string('payer_bank_country')->nullable();
             $table->string('payer_wallet_id', 90)->nullable();
-            $table->string('payer_profile_type', 64)->nullable();
+            $table->string('payer_type', 64)->nullable();
 
             $table->string('payer_address_country', 10)->nullable();
             $table->string('payer_address_city', 128)->nullable();

@@ -33,7 +33,7 @@ return new class extends Migration
             $table->string('type', 32)->index();
 
             $table->string('reference', 255)->nullable(); // IFX: reference
-            $table->string('full_reference', 255)->nullable();
+            $table->string('reference_2', 255)->nullable();
 
             // IFX: sendOn, arriveBy
             $table->date('send_on')->nullable();
@@ -47,7 +47,6 @@ return new class extends Migration
             $table->string('purpose_code', 128)->nullable();      // purposeOfPayment.purposeCode
             $table->string('invoice_number', 128)->nullable();    // purposeOfPayment.invoiceNumber
             $table->date('invoice_date')->nullable();             // purposeOfPayment.invoiceDate
-            $table->string('charity_number', 128)->nullable();    // purposeOfPayment.charityNumber (строкой, чтобы не париться с диапазонами)
 
             // IFX: ultimateDebtor*
             $table->string('ultimate_debtor_name', 255)->nullable();
