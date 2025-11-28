@@ -241,7 +241,7 @@ readonly class PreparePaymentUseCase
         foreach ($response->data ?? [] as $item) {
             if ($item->uniqueReference === $ctx->uniqueReference) {
                 return ['id' => $item->id];
-            }
+            } // если нет по фио
         }
 
         return null;
@@ -313,16 +313,15 @@ readonly class PreparePaymentUseCase
         );
 
         $request = new CreateBeneficiariesRequestDTO(
-            firstName: null,
-            lastName: null,
             name: $ctx->payeeName,
-            country: $ctx->payeeCountry,
+            type: $ctx->profileType,
+            customerReference: $ctx->payeeCountry,
             email: $ctx->payeeEmail,
             phone: $ctx->payeePhone,
             uniqueReference: $ctx->uniqueReference,
             address: $addressDto,
         );
-
+dd($request);
         return $this->ibanq->createBeneficiary($request);
     }
 

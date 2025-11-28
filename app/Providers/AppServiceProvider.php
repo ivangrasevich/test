@@ -20,11 +20,11 @@ class AppServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->bind(IbanqHttpRepositoryInterface::class, static function ($app) {
-            if (config('app.env') === 'production') {
+//            if (config('app.env') === 'production') {
                 return new IbanqHttpRepository();
-            }
-
-            return new LocalIbamqHttpRepository();
+//            }
+//
+//            return new LocalIbamqHttpRepository();
         });
 
         $this->singleton();

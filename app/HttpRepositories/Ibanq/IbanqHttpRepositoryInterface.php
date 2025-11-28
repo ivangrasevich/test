@@ -26,7 +26,7 @@ interface IbanqHttpRepositoryInterface
 
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string;
 
-    public function createPayment(CreatePaymentRequestDTO $dto): array;
+    public function createPayment(CreatePaymentRequestDTO $dto): string;
 
     public function viewPayment(string $id): array;
 }

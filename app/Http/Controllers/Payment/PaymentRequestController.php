@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Payment;
 
+use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
+use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
 use App\DTOs\Payment\ClientPaymentRequestData;
@@ -11,8 +13,23 @@ use App\UseCases\Payments\CreatePaymentRequestUseCase;
 
 class PaymentRequestController extends Controller
 {
-    public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase): JsonResponse
+    public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase, IbanqHttpRepositoryInterface $q ): JsonResponse
     {
+//        $filters = new ListBeneficiariesRequestDTO(
+//            uniqueReference: '$ctx->uniqueReference',
+//            country: 'UZB',
+//            type: 'individual',
+//            name: null,
+//            workflowStatus: null,
+//            canApprove: null,
+//            offset: 0,
+//            limit: 1,
+//        );
+//
+//
+//        $e = $q->listBeneficiaries($filters);
+//
+//dd($e);
         $payment = $useCase->execute(ClientPaymentRequestData::from($request->validated()['data']));
 
         return response()->json([

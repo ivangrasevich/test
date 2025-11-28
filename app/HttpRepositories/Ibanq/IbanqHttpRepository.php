@@ -14,30 +14,38 @@ use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 
 class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 {
+    /* =========================================================
+     *                        Wallets
+     * ======================================================= */
+
     public function wallets(int $offset = 0, int $limit = 50): IbanqWalletsResponseList
     {
         $response = $this->baseRequest()->get('/api/wallets', [
-                'offset' => $offset,
-                'limit'  => $limit,
-            ]);
+            'offset' => $offset,
+            'limit'  => $limit,
+        ]);
 
         $this->handleResponseErrors($response);
 
         return IbanqWalletsResponseList::from($response->json());
     }
 
-    public function wallet(string $walletId): IbanqWalletResponse
+    public function wallet(string $id): IbanqWalletResponse
     {
-        $response = $this->baseRequest()->get("/api/wallets/{$walletId}");
+        $response = $this->baseRequest()->get("/api/wallets/{$id}");
 
         $this->handleResponseErrors($response);
 
         return IbanqWalletResponse::from($response->json());
     }
 
+    // дополнительный удобный метод, не в интерфейсе — можно оставить как есть
     public function listWallets(array $query = []): IbanqWalletsResponseList
     {
         $response = $this->baseRequest()->get('/wallets', $query);
@@ -46,9 +54,6 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         return IbanqWalletsResponseList::from($response->json());
     }
 
-    /**
-     * GET /wallets/{walletId}  (viewBalances / view details and balances).
-     */
     public function viewWallet(string $walletId): IbanqWalletResponse
     {
         $response = $this->baseRequest()->get("/wallets/{$walletId}");
@@ -57,10 +62,6 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         return IbanqWalletResponse::from($response->json());
     }
 
-    /**
-     * GET /wallets/{walletId}/transactions  (viewTransactions)
-     * См. #operation/viewTransactions.
-     */
     public function viewWalletTransactions(string $walletId, array $query = []): array
     {
         $response = $this->baseRequest()
@@ -76,22 +77,23 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * GET /beneficiaries  (listBeneficiaries).
+     * GET /beneficiaries (listBeneficiaries)
      */
     public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList
     {
-        $response = $this->baseRequest()->get('/beneficiaries', $filters);
+        $response = $this->baseRequest()->get("/beneficiaries");
         $this->handleResponseErrors($response);
 
         return IbanqBeneficiariesResponseList::from($response->json());
     }
 
     /**
-     * POST /v2/beneficiaries  (createBeneficiaryV2)
-     * $payload: IndividualBeneficiaryV2 | CorporateBeneficiaryV2.
+     * POST /v2/beneficiaries (createBeneficiaryV2)
      */
-    public function createBeneficiary(array $payload): string
+    public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string
     {
+        $payload = $dto->toArray();
+
         $response = $this->baseRequest()->post('/v2/beneficiaries', $payload);
         $this->handleResponseErrors($response);
 
@@ -99,7 +101,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /beneficiaries/{beneficiaryId}  (viewBeneficiary).
+     * GET /beneficiaries/{beneficiaryId} (viewBeneficiary)
      */
     public function viewBeneficiary(string $beneficiaryId): array
     {
@@ -110,23 +112,25 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * PATCH /v2/beneficiaries/{beneficiaryId}  (updateBeneficiaryV2).
+     * PATCH /v2/beneficiaries/{beneficiaryId} (updateBeneficiaryV2)
      */
     public function updateBeneficiary(string $beneficiaryId, array $payload): void
     {
         $response = $this->baseRequest()
             ->patch("/v2/beneficiaries/{$beneficiaryId}", $payload);
 
+        $this->handleResponseErrors($response);
     }
 
     /**
-     * DELETE /beneficiaries/{beneficiaryId}  (deleteBeneficiary).
+     * DELETE /beneficiaries/{beneficiaryId} (deleteBeneficiary)
      */
     public function deleteBeneficiary(string $beneficiaryId): void
     {
         $response = $this->baseRequest()
             ->delete("/beneficiaries/{$beneficiaryId}");
 
+        $this->handleResponseErrors($response);
     }
 
     /* =========================================================
@@ -134,12 +138,12 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * GET /beneficiaries/{beneficiaryId}/accounts  (listBeneficiaryAccounts).
+     * GET /beneficiaries/{beneficiaryId}/accounts (listBeneficiaryAccounts)
      */
     public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array
     {
         $response = $this->baseRequest()
-            ->get("/beneficiaries/{$beneficiaryId}/accounts", $dto);
+            ->get("/beneficiaries/{$beneficiaryId}/accounts", $dto->toArray());
 
         $this->handleResponseErrors($response);
 
@@ -147,11 +151,12 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * POST /beneficiaries/{beneficiaryId}/accounts  (addBeneficiaryAccountV2)
-     * $payload: AccountV2.
+     * POST /beneficiaries/{beneficiaryId}/accounts (addBeneficiaryAccountV2)
      */
-    public function addBeneficiaryAccount(string $beneficiaryId, array $payload): string
+    public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string
     {
+        $payload = $dto->toArray();
+
         $response = $this->baseRequest()
             ->post("/beneficiaries/{$beneficiaryId}/accounts", $payload);
 
@@ -162,7 +167,6 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     /**
      * GET /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
-     * (viewBeneficiaryAccount).
      */
     public function viewBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): array
     {
@@ -176,23 +180,20 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     /**
      * PATCH /v2/beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
-     * (updateBeneficiaryAccountV2).
      */
     public function updateBeneficiaryAccount(
         string $beneficiaryId,
         string $beneficiaryAccountId,
         array $payload
     ): void {
-        $this->baseRequest()
-            ->patch(
-                "/v2/beneficiaries/{$beneficiaryId}/accounts/{$beneficiaryAccountId}",
-                $payload
-            );
+        $response = $this->baseRequest()
+            ->patch("/v2/beneficiaries/{$beneficiaryId}/accounts/{$beneficiaryAccountId}", $payload);
+
+        $this->handleResponseErrors($response);
     }
 
     /**
      * DELETE /beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}
-     * (deleteBeneficiaryAccount).
      */
     public function deleteBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId): void
     {
@@ -207,18 +208,12 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      * ======================================================= */
 
     /**
-     * POST /v2/payments  (createPaymentV2).
-     *
-     * Обязательные поля по swagger:
-     * - beneficiaryAccountId (uuid)
-     * - amount (number)
-     * - currency (3-буквенный ISO)
-     * - reference (1–140, pattern из swagger)
-     *
-     * Плюс опциональные: sendOn, arriveBy, paymentMethod, purposeOfPayment и т.д.
+     * POST /v2/payments (createPaymentV2)
      */
-    public function createPayment(array $payload): string
+    public function createPayment(CreatePaymentRequestDTO $dto): string
     {
+        $payload = $dto->toArray();
+
         $response = $this->baseRequest()->post('/v2/payments', $payload);
         $this->handleResponseErrors($response);
 
@@ -227,8 +222,6 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     /**
      * GET /payments (listPayments)
-     * Все query-параметры (beneficiary, bankAccount, status, sendOnFrom и т.д.)
-     * просто прокидываются как есть в $filters.
      */
     public function listPayments(array $filters = []): array
     {
@@ -239,15 +232,19 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
-     * GET /payments/{paymentId}  (viewPayment).
+     * GET /payments/{paymentId} (viewPayment)
      */
-    public function viewPayment(string $paymentId): array
+    public function viewPayment(string $id): array
     {
-        $response = $this->baseRequest()->get("/payments/{$paymentId}");
+        $response = $this->baseRequest()->get("/payments/{$id}");
         $this->handleResponseErrors($response);
 
         return $response->json();
     }
+
+    /* =========================================================
+     *                   Тех. методы
+     * ======================================================= */
 
     private function handleResponseErrors(Response $response): void
     {
@@ -256,6 +253,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         if ($response->serverError()) {
             throw new IbanqServerException($prefix . $response->body());
         }
+
         if ($response->clientError()) {
             throw new IbanqClientException($prefix . $response->body());
         }
@@ -269,12 +267,8 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
             ->acceptJson()
             ->asJson()
             ->withHeaders(['Authorization' => 'Bearer ' . $token])
-            ->connectTimeout(60)
-            ->timeout(60)
-            ->retry(2, 200, static function () {
-                // ретраим на сетевых/5xx по умолчанию — поведение Http::retry
-                return true;
-            });
+            ->connectTimeout(20)
+            ->timeout(20);
     }
 
     private function getToken(): string
@@ -285,12 +279,12 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
             $response = Http::asForm()
                 ->acceptJson()
                 ->post($cfg['domain_api'] . '/oauth/token', [
-                'grant_type'    => 'password',
-                'client_id'     => $cfg['client_id'],
-                'client_secret' => $cfg['client_secret'],
-                'username'      => $cfg['username'],
-                'password'      => $cfg['password'],
-            ]);
+                    'grant_type'    => 'password',
+                    'client_id'     => $cfg['client_id'],
+                    'client_secret' => $cfg['client_secret'],
+                    'username'      => $cfg['username'],
+                    'password'      => $cfg['password'],
+                ]);
 
             $this->handleResponseErrors($response);
 
