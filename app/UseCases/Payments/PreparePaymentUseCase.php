@@ -11,7 +11,6 @@ use App\Models\Beneficiary;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
-use Illuminate\Support\Facades\DB;
 use App\Models\MagmaPaymentRequest;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\DTOs\Payment\PreparedPaymentContext;
@@ -26,8 +25,7 @@ readonly class PreparePaymentUseCase
 {
     public function __construct(
         private IbanqHttpRepositoryInterface $ibanq,
-    )
-    {
+    ) {
     }
 
     public function execute(int $paymentId): void
@@ -105,22 +103,20 @@ readonly class PreparePaymentUseCase
             streetName: $magma->payee_address_line1,
             city: $magma->payee_address_city,
             postCode: $magma->payee_address_post_code,
-            country: $magma->payee_address_country ?? $magma->payee_bank_country,
+            country: $magma->payee_address_country,
         );
 
         $reference = $payment->reference
             ?? $magma->reference
-            ?? '';
+            ?? $magma->reference_2;
 
         $uniqueReference = $this->generateUniqueReference($magma);
-
-        $payeeCountry = $address->country ?? $magma->payee_bank_country ?? '';
 
         return new PreparedPaymentContext(
             paymentId: $payment->id,
             profileType: $magma->payee_profile_type ?? 'individual',
             payeeName: $magma->payee_name ?? '',
-            payeeCountry: $payeeCountry,
+            payeeCountry: $magma->payee_address_country,
             payeeRegistrationNumber: null,
             payeeEmail: null,
             payeePhone: null,
@@ -135,6 +131,8 @@ readonly class PreparePaymentUseCase
             address: $address,
             isOwnFundsTransfer: $magma->is_own_funds_transfer,
             isAdvanceTransaction: $magma->is_advance_transaction,
+            accountNumber: $magma->payee_account_number,
+            bankName: $magma->payee_bank_name,
         );
     }
 
@@ -203,9 +201,11 @@ readonly class PreparePaymentUseCase
             $beneficiary = new Beneficiary();
             $beneficiary->beneficiary_type = $ctx->profileType;
             $beneficiary->provider = BankEnum::IBANQ->value;
-            $beneficiary->first_names = null;
-            $beneficiary->last_name = null;
-            $beneficiary->company_name = null;
+            $beneficiary->first_names = null; // todo подставить фио
+            $beneficiary->last_name = null; // todo подставить фио
+            $beneficiary->company_name = $ctx->profileType === 'COMPANY'
+                ? $ctx->payeeName
+                : null;
             $beneficiary->name = $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
@@ -241,7 +241,7 @@ readonly class PreparePaymentUseCase
         foreach ($response->data ?? [] as $item) {
             if ($item->uniqueReference === $ctx->uniqueReference) {
                 return ['id' => $item->id];
-            } // если нет по фио
+            }  // todo если нет по фио
         }
 
         return null;
@@ -249,13 +249,14 @@ readonly class PreparePaymentUseCase
 
     private function createBeneficiaryCompletelyNew(PreparedPaymentContext $ctx): Beneficiary
     {
-        return DB::transaction(function () use ($ctx): Beneficiary {
             $beneficiary = new Beneficiary();
             $beneficiary->beneficiary_type = $ctx->profileType;
             $beneficiary->provider = BankEnum::IBANQ->value;
-            $beneficiary->first_names = null;
-            $beneficiary->last_name = null;
-            $beneficiary->company_name = null;
+            $beneficiary->first_names = null; //todo поставить имя
+            $beneficiary->last_name = null; //todo поставить фио
+            $beneficiary->company_name = $ctx->profileType === 'COMPANY'
+                ? $ctx->payeeName
+                : null;
             $beneficiary->name = $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
@@ -277,14 +278,12 @@ readonly class PreparePaymentUseCase
 
                 throw $e;
             }
-        });
     }
 
     private function createBeneficiaryInIbanqFromLocal(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): Beneficiary
-    {
+    ): Beneficiary {
         try {
             $ibanqId = $this->createBeneficiaryInIbanq($ctx);
 
@@ -321,7 +320,6 @@ readonly class PreparePaymentUseCase
             uniqueReference: $ctx->uniqueReference,
             address: $addressDto,
         );
-dd($request);
 
         return $this->ibanq->createBeneficiary($request);
     }
@@ -333,8 +331,7 @@ dd($request);
     private function ensureBeneficiaryAccount(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): BeneficiaryAccount
-    {
+    ): BeneficiaryAccount {
         $account = BeneficiaryAccount::query()
             ->where('beneficiary_id', $beneficiary->id)
             ->where('iban', $ctx->iban)
@@ -352,8 +349,7 @@ dd($request);
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx,
-    ): BeneficiaryAccount
-    {
+    ): BeneficiaryAccount {
         if ($account->status === SyncStatusEnum::SYNCED->value && $account->ifx_account_id) {
             return $account;
         }
@@ -368,6 +364,11 @@ dd($request);
                 $account->nickname = $ctx->payeeName;
                 $account->default_reference = $ctx->reference;
                 $account->bank_country = $ctx->bankCountry;
+
+                // подтягиваем локальные данные, если они есть
+                $account->account_number = $ctx->accountNumber ?? $account->account_number;
+                $account->bank_name = $ctx->bankName ?? $account->bank_name;
+
                 $account->save();
 
                 return $account;
@@ -386,9 +387,7 @@ dd($request);
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx,
         ?BeneficiaryAccount $existing = null,
-    ): BeneficiaryAccount
-    {
-        return DB::transaction(function () use ($beneficiary, $ctx, $existing): BeneficiaryAccount {
+    ): BeneficiaryAccount {
             $account = $existing ?? new BeneficiaryAccount();
 
             $account->beneficiary_id = $beneficiary->id;
@@ -396,6 +395,11 @@ dd($request);
             $account->currency = $ctx->currency;
             $account->swift_bic = $ctx->swiftBic;
             $account->bank_country = $ctx->bankCountry;
+
+            // новые данные из контекста
+            $account->account_number = $ctx->accountNumber;
+            $account->bank_name = $ctx->bankName;
+
             $account->account_holder = $ctx->payeeName;
             $account->nickname = $ctx->payeeName;
             $account->default_reference = $ctx->reference;
@@ -433,14 +437,12 @@ dd($request);
 
                 throw $e;
             }
-        });
     }
 
     private function findAccountInIbanq(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array
-    {
+    ): ?array {
         $beneficiaryId = $beneficiary->ifx_beneficiary_id;
         if ($beneficiaryId === null) {
             return null;

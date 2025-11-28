@@ -42,7 +42,6 @@ class BeneficiaryAddress extends Model
         'city',
         'postcode',
         'country',
-        'is_primary',
     ];
 
     protected $casts = [
