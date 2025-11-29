@@ -18,7 +18,7 @@ interface IbanqHttpRepositoryInterface
 
     public function wallet(string $id): IbanqWalletResponse;
 
-    public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList;
+    public function listBeneficiaries(string $uniqueReference): IbanqBeneficiariesResponseList;
 
     public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string;
 

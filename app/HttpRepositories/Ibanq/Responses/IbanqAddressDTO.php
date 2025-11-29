@@ -8,11 +8,10 @@ use Spatie\LaravelData\Data;
 final class IbanqAddressDTO extends Data
 {
     public function __construct(
-        public ?string $buildingNumber = null,
-        public ?string $buildingName = null,
-        public ?string $streetName = null,
-        public ?string $city = null,
-        public ?string $postCode = null,
-        public ?string $country = null,
+        public ?string $addressLine1,
+        public ?string $addressLine2,
+        public string $city,
+        public ?string $postCode,
+        public string $country,
     ) {}
 }

@@ -15,7 +15,9 @@ final class PreparedPaymentContext extends Data
         public string $profileType,
 
         // Данные получателя (payee)
-        public string $payeeName,
+        public ?string $payeeName,
+        public ?string $payeeFirstName,
+        public ?string $payeeLastName,
         public string $payeeCountry,
         public ?string $payeeRegistrationNumber,
         public ?string $payeeEmail,
@@ -30,6 +32,7 @@ final class PreparedPaymentContext extends Data
         public string $currency,
         public int $amountMinor,
         public string $reference,
+        public ?string $reference_2,
         public ?string $sendOn,
 
         // Идемпотентность / связка с бенефициаром

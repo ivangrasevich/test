@@ -12,7 +12,6 @@ use Illuminate\Http\Client\PendingRequest;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
@@ -79,9 +78,9 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     /**
      * GET /beneficiaries (listBeneficiaries).
      */
-    public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList
+    public function listBeneficiaries(string $uniqueReference): IbanqBeneficiariesResponseList
     {
-        $response = $this->baseRequest()->get('/beneficiaries');
+        $response = $this->baseRequest()->get('/beneficiaries?uniqueReference=' . $uniqueReference);
         $this->handleResponseErrors($response);
 
         return IbanqBeneficiariesResponseList::from($response->json());
@@ -92,7 +91,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      */
     public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string
     {
-        $payload = $dto->toArray();
+        $payload = array_filter($dto->toArray(), static fn ($value) => $value !== null);
 
         $response = $this->baseRequest()->post('/v2/beneficiaries', $payload);
         $this->handleResponseErrors($response);

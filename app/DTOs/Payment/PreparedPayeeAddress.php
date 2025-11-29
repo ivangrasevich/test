@@ -9,9 +9,8 @@ use Spatie\LaravelData\Data;
 final class PreparedPayeeAddress extends Data
 {
     public function __construct(
-        public ?string $buildingNumber,
-        public ?string $buildingName,
-        public ?string $streetName,
+        public ?string $addressLine1,
+        public ?string $addressLine2,
         public ?string $city,
         public ?string $postCode,
         public ?string $country,

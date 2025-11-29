@@ -98,24 +98,21 @@ readonly class PreparePaymentUseCase
     private function buildContext(Payment $payment, MagmaPaymentRequest $magma): PreparedPaymentContext
     {
         $address = new PreparedPayeeAddress(
-            buildingNumber: null,
-            buildingName: null,
-            streetName: $magma->payee_address_line1,
+            addressLine1: $magma->payee_address_line1,
+            addressLine2: $magma->payee_address_line2,
             city: $magma->payee_address_city,
             postCode: $magma->payee_address_post_code,
             country: $magma->payee_address_country,
         );
-
-        $reference = $payment->reference
-            ?? $magma->reference
-            ?? $magma->reference_2;
 
         $uniqueReference = $this->generateUniqueReference($magma);
 
         return new PreparedPaymentContext(
             paymentId: $payment->id,
             profileType: $magma->payee_profile_type ?? 'individual',
-            payeeName: $magma->payee_name ?? '',
+            payeeName: $magma->payee_name,
+            payeeFirstName: $magma->payee_firstName,
+            payeeLastName: $magma->payee_lastName,
             payeeCountry: $magma->payee_address_country,
             payeeRegistrationNumber: null,
             payeeEmail: null,
@@ -125,7 +122,8 @@ readonly class PreparePaymentUseCase
             bankCountry: $magma->payee_bank_country,
             currency: $payment->currency,
             amountMinor: $payment->amount,
-            reference: $reference,
+            reference: substr($magma->reference, 0, 35),
+            reference_2: $magma->reference_2,
             sendOn: $payment->send_on?->toDateString(),
             uniqueReference: $uniqueReference,
             address: $address,
@@ -201,11 +199,8 @@ readonly class PreparePaymentUseCase
             $beneficiary = new Beneficiary();
             $beneficiary->beneficiary_type = $ctx->profileType;
             $beneficiary->provider = BankEnum::IBANQ->value;
-            $beneficiary->first_names = null; // todo подставить фио
-            $beneficiary->last_name = null; // todo подставить фио
-            $beneficiary->company_name = $ctx->profileType === 'COMPANY'
-                ? $ctx->payeeName
-                : null;
+            $beneficiary->first_names = $ctx->payeeFirstName;
+            $beneficiary->last_name = $ctx->payeeLastName;
             $beneficiary->name = $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
@@ -225,23 +220,51 @@ readonly class PreparePaymentUseCase
      */
     private function searchBeneficiaryInIbanq(PreparedPaymentContext $ctx): ?array
     {
-        $filters = new ListBeneficiariesRequestDTO(
-            uniqueReference: $ctx->uniqueReference,
-            country: $ctx->payeeCountry,
-            type: $ctx->profileType,
-            name: null,
-            workflowStatus: null,
-            canApprove: null,
-            offset: 0,
-            limit: 1,
-        );
+//        $filters = new ListBeneficiariesRequestDTO(
+//            uniqueReference: $ctx->uniqueReference,
+//            country: $ctx->payeeCountry,
+//            type: $ctx->profileType,
+//            name: null,
+//            workflowStatus: null,
+//            canApprove: null,
+//            offset: 0,
+//            limit: 1,
+//        );
 
-        $response = $this->ibanq->listBeneficiaries($filters);
+        $response = $this->ibanq->listBeneficiaries($ctx->uniqueReference);
 
         foreach ($response->data ?? [] as $item) {
-            if ($item->uniqueReference === $ctx->uniqueReference) {
-                return ['id' => $item->id];
-            }  // todo если нет по фио
+            $id = $item->id ?? null;
+            if ($id === null) {
+                continue;
+            }
+
+            // 1) по uniqueReference
+            if (($item->uniqueReference ?? null) === $ctx->uniqueReference) {
+                return ['id' => $id];
+            }
+
+            $type = $item->type ?? null;
+
+            if ($type === 'corporate') {
+                if (trim(($item->name ?? '')) === trim((string) $ctx->payeeName)) {
+                    return ['id' => $id];
+                }
+            }
+
+            if ($type === 'individual') {
+                $ctxFirst = $ctx->payeeFirstName ?? null;
+                $ctxLast = $ctx->payeeLastName ?? null;
+
+                if (!empty($ctxFirst) && !empty($ctxLast)) {
+                    if (
+                        ($item->firstName ?? null) === $ctxFirst
+                        && ($item->lastName ?? null) === $ctxLast
+                    ) {
+                        return ['id' => $id];
+                    }
+                }
+            }
         }
 
         return null;
@@ -252,11 +275,8 @@ readonly class PreparePaymentUseCase
             $beneficiary = new Beneficiary();
             $beneficiary->beneficiary_type = $ctx->profileType;
             $beneficiary->provider = BankEnum::IBANQ->value;
-            $beneficiary->first_names = null; //todo поставить имя
-            $beneficiary->last_name = null; //todo поставить фио
-            $beneficiary->company_name = $ctx->profileType === 'COMPANY'
-                ? $ctx->payeeName
-                : null;
+            $beneficiary->first_names = $ctx->payeeFirstName;
+            $beneficiary->last_name = $ctx->payeeLastName;
             $beneficiary->name = $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
@@ -303,22 +323,21 @@ readonly class PreparePaymentUseCase
     private function createBeneficiaryInIbanq(PreparedPaymentContext $ctx): string
     {
         $addressDto = new IbanqAddressDTO(
-            buildingNumber: $ctx->address->buildingNumber,
-            buildingName: $ctx->address->buildingName,
-            streetName: $ctx->address->streetName,
-            city: $ctx->address->city,
-            postCode: $ctx->address->postCode,
-            country: $ctx->address->country,
+            addressLine1: $ctx->address->addressLine1,
+            addressLine2: $ctx->address->addressLine2,
+            city:        $ctx->address->city,
+            postCode:    $ctx->address->postCode,
+            country:     $ctx->address->country,
         );
 
         $request = new CreateBeneficiariesRequestDTO(
-            name: $ctx->payeeName,
             type: $ctx->profileType,
-            customerReference: $ctx->payeeCountry,
-            email: $ctx->payeeEmail,
-            phone: $ctx->payeePhone,
-            uniqueReference: $ctx->uniqueReference,
             address: $addressDto,
+            firstName: $ctx->payeeFirstName,
+            lastName: $ctx->payeeLastName,
+            name: $ctx->payeeName,
+            customerReference: $ctx->payeeCountry,
+            uniqueReference: $ctx->uniqueReference,
         );
 
         return $this->ibanq->createBeneficiary($request);
@@ -395,10 +414,6 @@ readonly class PreparePaymentUseCase
             $account->currency = $ctx->currency;
             $account->swift_bic = $ctx->swiftBic;
             $account->bank_country = $ctx->bankCountry;
-
-            // новые данные из контекста
-            $account->account_number = $ctx->accountNumber;
-            $account->bank_name = $ctx->bankName;
 
             $account->account_holder = $ctx->payeeName;
             $account->nickname = $ctx->payeeName;
