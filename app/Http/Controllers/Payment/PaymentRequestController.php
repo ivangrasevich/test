@@ -14,7 +14,6 @@ class PaymentRequestController extends Controller
 {
     public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase, IbanqHttpRepositoryInterface $q ): JsonResponse
     {
-
         $payment = $useCase->execute(ClientPaymentRequestData::from($request->validated()['data']));
 
         return response()->json([

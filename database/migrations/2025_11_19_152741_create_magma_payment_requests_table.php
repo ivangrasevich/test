@@ -52,6 +52,8 @@ return new class extends Migration
 
             // --- Денормализованные данные по payee (бенефициар) ---
             $table->string('payee_name', 255)->nullable();
+            $table->string('payee_firstName', 255)->nullable();
+            $table->string('payee_lastName', 255)->nullable();
             $table->string('payee_iban', 128)->nullable()->index();
             $table->string('payee_bank_name', 255)->nullable();
             $table->string('payee_bank_country')->nullable();
@@ -68,6 +70,8 @@ return new class extends Migration
 
             // --- Денормализованные данные по payer ---
             $table->string('payer_name', 255)->nullable();
+            $table->string('payer_firstName', 255)->nullable();
+            $table->string('payer_lastName', 255)->nullable();
             $table->string('payer_iban', 34)->nullable();
             $table->string('payer_bank_name', 255)->nullable();
             $table->string('payer_bank_country')->nullable();

@@ -37,8 +37,6 @@ class StorePaymentRequest extends FormRequest
             // Референсы и даты
             'data.reference'   => ['nullable', 'string', 'max:255'],
             'data.reference_2' => ['nullable', 'string', 'max:255'],
-            // full_reference нам в БД не нужен, но можно принять и проигнорировать при сохранении
-            'data.full_reference' => ['nullable', 'string', 'max:255'],
 
             'data.company_name'    => ['nullable', 'string', 'max:255'],
             'data.valued_at'       => ['nullable', 'date'],
@@ -77,7 +75,9 @@ class StorePaymentRequest extends FormRequest
 
             // --- PAYEE ---
             'data.payee'                 => ['required', 'array'],
-            'data.payee.name'            => ['required', 'string', 'max:255'],
+            'data.payee.name'            => ['nullable', 'string', 'max:255'],
+            'data.payee.firstNames'            => ['nullable', 'string', 'max:255'],
+            'data.payee.lastName'            => ['nullable', 'string', 'max:255'],
             'data.payee.profile_type'    => ['required', 'string', 'max:64'],
             'data.payee.business_profile_id' => ['nullable', 'string', 'max:90'],
             'data.payee.account_holder'  => ['required', 'string', 'max:255'],

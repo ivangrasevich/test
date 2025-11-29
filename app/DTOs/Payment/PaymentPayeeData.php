@@ -8,7 +8,9 @@ use Spatie\LaravelData\Data;
 final class PaymentPayeeData extends Data
 {
     public function __construct(
-        public string $name,
+        public ?string $name,
+        public ?string $lastName,
+        public ?string $fistName,
         public string $profile_type,
         public ?string $business_profile_id,
         public string $account_holder,

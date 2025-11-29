@@ -85,6 +85,8 @@ class CreatePaymentRequestUseCase
         // --- PAYEE (бенефициар) ---
         if ($dto->payee !== null) {
             $magma->payee_name = $dto->payee->name;
+            $magma->payee_firstName = $dto->payee->fistName;
+            $magma->payee_lastName = $dto->payee->lastName;
             $magma->payee_iban = $dto->payee->iban;
             $magma->payee_bank_name = $dto->payee->bank_name;
             $magma->payee_bank_country = $dto->payee->bank_country;
@@ -105,6 +107,8 @@ class CreatePaymentRequestUseCase
         // --- PAYER ---
         if ($dto->payer !== null) {
             $magma->payer_name = $dto->payer->name;
+            $magma->payee_firstName = $dto->payer->firstName;
+            $magma->payee_lastName = $dto->payer->lastName;
             $magma->payer_iban = $dto->payer->iban;
             $magma->payer_bank_name = $dto->payer->bank_name;
             $magma->payer_bank_country = $dto->payer->bank_country;

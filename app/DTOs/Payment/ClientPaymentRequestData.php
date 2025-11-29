@@ -25,8 +25,6 @@ final class ClientPaymentRequestData extends Data
 
         public ?string $reference,
         public ?string $reference_2,
-        // full_reference можно оставить, но он не мапится в колонку
-        public ?string $full_reference,
 
         public ?string $company_name,
         public ?int $customer_id,

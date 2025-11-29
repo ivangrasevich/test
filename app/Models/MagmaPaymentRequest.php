@@ -42,6 +42,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $business_profile_id
  *
  * @property string|null $payee_name
+ * @property string|null $payee_firstName
+ * @property string|null $payee_lastName
  * @property string|null $payee_iban
  * @property string|null $payee_bank_name
  * @property string|null $payee_bank_country
@@ -56,6 +58,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $payee_address_line2
  *
  * @property string|null $payer_name
+ * @property string|null $payer_lastName
+ * @property string|null $payer_firstName
  * @property string|null $payer_iban
  * @property string|null $payer_bank_name
  * @property string|null $payer_bank_country
@@ -111,6 +115,8 @@ class MagmaPaymentRequest extends Model
         'business_profile_id',
 
         'payee_name',
+        'payee_firstName',
+        'payee_lastName',
         'payee_iban',
         'payee_bank_name',
         'payee_bank_country',
@@ -125,6 +131,8 @@ class MagmaPaymentRequest extends Model
         'payee_address_line2',
 
         'payer_name',
+        'payer_firstName',
+        'payer_lastName',
         'payer_iban',
         'payer_bank_name',
         'payer_bank_country',
