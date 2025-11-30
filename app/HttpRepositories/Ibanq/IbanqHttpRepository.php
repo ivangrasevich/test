@@ -15,7 +15,7 @@ use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountListResponse;
 
 class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 {
@@ -27,7 +27,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     {
         $response = $this->baseRequest()->get('/api/wallets', [
             'offset' => $offset,
-            'limit'  => $limit,
+            'limit' => $limit,
         ]);
 
         $this->handleResponseErrors($response);
@@ -91,7 +91,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      */
     public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string
     {
-        $payload = array_filter($dto->toArray(), static fn ($value) => $value !== null);
+        $payload = array_filter($dto->toArray(), static fn($value) => $value !== null);
 
         $response = $this->baseRequest()->post('/v2/beneficiaries', $payload);
         $this->handleResponseErrors($response);
@@ -133,20 +133,28 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /* =========================================================
+     *               Beneficiary to approve
+     * ======================================================= */
+
+    public function approveBeneficiary(string $beneficiaryId): void
+    {
+        $this->baseRequest()->patch("/v2/beneficiaries/{$beneficiaryId}/approve");
+
+    }
+
+    /* =========================================================
      *               Beneficiary accounts
      * ======================================================= */
 
     /**
      * GET /beneficiaries/{beneficiaryId}/accounts (listBeneficiaryAccounts).
      */
-    public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array
+    public function listBeneficiaryAccounts(string $beneficiaryId): IbanqBeneficiaryAccountListResponse
     {
-        $response = $this->baseRequest()
-            ->get("/beneficiaries/{$beneficiaryId}/accounts", $dto->toArray());
-
+        $response = $this->baseRequest()->get("/beneficiaries/{$beneficiaryId}/accounts?createdAt=desc");
         $this->handleResponseErrors($response);
 
-        return $response->json();
+        return IbanqBeneficiaryAccountListResponse::from($response->json());
     }
 
     /**
@@ -154,11 +162,9 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      */
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string
     {
-        $payload = $dto->toArray();
+        $payload = array_filter($dto->toArray(), static fn($value) => $value !== null);
 
-        $response = $this->baseRequest()
-            ->post("/beneficiaries/{$beneficiaryId}/accounts", $payload);
-
+        $response = $this->baseRequest()->post("/v2/beneficiaries/{$beneficiaryId}/accounts", $payload);
         $this->handleResponseErrors($response);
 
         return (string) $response->json('id');
@@ -184,7 +190,8 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         string $beneficiaryId,
         string $beneficiaryAccountId,
         array $payload
-    ): void {
+    ): void
+    {
         $response = $this->baseRequest()
             ->patch("/v2/beneficiaries/{$beneficiaryId}/accounts/{$beneficiaryAccountId}", $payload);
 
@@ -272,17 +279,17 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     private function getToken(): string
     {
-        return Cache::remember('ibanq-token', 1800, function () {
+        return Cache::remember('ibanq-token', 3000, function () {
             $cfg = config('services.ibanq');
 
             $response = Http::asForm()
                 ->acceptJson()
                 ->post($cfg['domain_api'] . '/oauth/token', [
-                    'grant_type'    => 'password',
-                    'client_id'     => $cfg['client_id'],
+                    'grant_type' => 'password',
+                    'client_id' => $cfg['client_id'],
                     'client_secret' => $cfg['client_secret'],
-                    'username'      => $cfg['username'],
-                    'password'      => $cfg['password'],
+                    'username' => $cfg['username'],
+                    'password' => $cfg['password'],
                 ]);
 
             $this->handleResponseErrors($response);

@@ -20,11 +20,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $ifx_account_id
  *
  * @property string $currency
- * @property string $account_holder
+ * @property string|null $account_holder
  * @property string|null $nickname
  *
  * @property string|null $account_number
- * @property string|null $iban
+ * @property string $iban
  * @property string|null $sort_code
  * @property string|null $swift_bic
  *

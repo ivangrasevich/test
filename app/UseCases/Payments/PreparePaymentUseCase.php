@@ -16,10 +16,9 @@ use App\DTOs\Payment\PreparedPayeeAddress;
 use App\DTOs\Payment\PreparedPaymentContext;
 use App\HttpRepositories\Ibanq\Responses\IbanqAddressDTO;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountResponse;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
 
 readonly class PreparePaymentUseCase
 {
@@ -377,17 +376,8 @@ readonly class PreparePaymentUseCase
             $remote = $this->findAccountInIbanq($beneficiary, $ctx);
 
             if ($remote !== null) {
-                $account->ifx_account_id = $remote['id'];
+                $account->ifx_account_id = $remote->id;
                 $account->status = SyncStatusEnum::SYNCED->value;
-                $account->account_holder = $ctx->payeeName;
-                $account->nickname = $ctx->payeeName;
-                $account->default_reference = $ctx->reference;
-                $account->bank_country = $ctx->bankCountry;
-
-                // подтягиваем локальные данные, если они есть
-                $account->account_number = $ctx->accountNumber ?? $account->account_number;
-                $account->bank_name = $ctx->bankName ?? $account->bank_name;
-
                 $account->save();
 
                 return $account;
@@ -407,78 +397,78 @@ readonly class PreparePaymentUseCase
         PreparedPaymentContext $ctx,
         ?BeneficiaryAccount $existing = null,
     ): BeneficiaryAccount {
-            $account = $existing ?? new BeneficiaryAccount();
+        $account = $existing ?? new BeneficiaryAccount();
+        $isIndividual = $ctx->profileType === 'individual';
 
-            $account->beneficiary_id = $beneficiary->id;
-            $account->iban = $ctx->iban;
-            $account->currency = $ctx->currency;
-            $account->swift_bic = $ctx->swiftBic;
-            $account->bank_country = $ctx->bankCountry;
+        if ($isIndividual) {
+            $first = trim((string) $ctx->payeeFirstName);
+            $last = trim((string) $ctx->payeeLastName);
 
-            $account->account_holder = $ctx->payeeName;
-            $account->nickname = $ctx->payeeName;
-            $account->default_reference = $ctx->reference;
-            $account->status = SyncStatusEnum::LOCAL_ONLY->value;
+            $holder = trim($first . ' ' . $last);
+        } else {
+            $holder = (string) $ctx->payeeName;
+        }
+
+        $account->beneficiary_id = $beneficiary->id;
+        $account->iban = $ctx->iban;
+        $account->currency = $ctx->currency;
+        $account->swift_bic = $ctx->swiftBic;
+        $account->bank_country = $ctx->bankCountry;
+        $account->account_holder = $holder;
+        $account->nickname = $holder;
+        $account->default_reference = $ctx->reference;
+        $account->status = SyncStatusEnum::LOCAL_ONLY->value;
+        $account->account_number = $ctx->accountNumber;
+        $account->save();
+
+        try {
+            $dto = new CreateBeneficiaryAccountRequestDTO(
+                currency: $account->currency,
+                accountHolder: $account->account_holder,
+                nickname: $account->nickname,
+                defaultReference: $account->default_reference,
+                accountNumber: $account->account_number,
+                iban: $account->iban,
+                swiftBic: $account->swift_bic,
+            );
+
+            $beneficiaryId = $beneficiary->ifx_beneficiary_id;
+            if ($beneficiaryId === null) {
+                throw new RuntimeException('Beneficiary is not synced with Ibanq');
+            }
+
+            $ibanqAccountId = $this->ibanq->addBeneficiaryAccount(
+                $beneficiaryId,
+                $dto
+            );
+
+            $account->ifx_account_id = $ibanqAccountId;
+            $account->status = SyncStatusEnum::SYNCED->value;
             $account->save();
 
-            try {
-                $dto = new CreateBeneficiaryAccountRequestDTO(
-                    currency: $ctx->currency,
-                    accountHolder: $ctx->payeeName,
-                    nickname: $ctx->payeeName,
-                    defaultReference: $ctx->reference,
-                    iban: $ctx->iban,
-                    swiftBic: $ctx->swiftBic,
-                );
+            return $account;
+        } catch (\Throwable $e) {
+            $account->status = SyncStatusEnum::SYNC_FAILED->value;
+            $account->save();
 
-                $beneficiaryId = $beneficiary->ifx_beneficiary_id;
-                if ($beneficiaryId === null) {
-                    throw new RuntimeException('Beneficiary is not synced with Ibanq');
-                }
-
-                $ibanqAccountId = $this->ibanq->addBeneficiaryAccount(
-                    $beneficiaryId,
-                    $dto
-                );
-
-                $account->ifx_account_id = $ibanqAccountId;
-                $account->status = SyncStatusEnum::SYNCED->value;
-                $account->save();
-
-                return $account;
-            } catch (\Throwable $e) {
-                $account->status = SyncStatusEnum::SYNC_FAILED->value;
-                $account->save();
-
-                throw $e;
-            }
+            throw $e;
+        }
     }
 
     private function findAccountInIbanq(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array {
+    ): ?IbanqBeneficiaryAccountResponse {
         $beneficiaryId = $beneficiary->ifx_beneficiary_id;
         if ($beneficiaryId === null) {
             return null;
         }
 
-        $filters = new ListBeneficiariesAccountsRequestDTO();
-        $response = $this->ibanq->listBeneficiaryAccounts($beneficiaryId, $filters);
+        $response = $this->ibanq->listBeneficiaryAccounts($beneficiaryId);
 
-        $items = [];
-
-        if (isset($response['data']) && is_array($response['data'])) {
-            $items = $response['data'];
-        }
-
-        foreach ($items as $item) {
-            if (!is_array($item)) {
-                continue;
-            }
-
-            if (($item['iban'] ?? null) === $ctx->iban
-                && ($item['currency'] ?? null) === $ctx->currency) {
+        foreach ($response->data ?? [] as $item) {
+            if (($item->iban ?? null) === $ctx->iban &&
+                ($item->currency ?? null) === $ctx->currency) {
                 return $item;
             }
         }

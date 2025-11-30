@@ -25,12 +25,12 @@ return new class extends Migration
 
             // Обязательные для IFX поля
             $table->string('currency', 32);
-            $table->string('account_holder', 255);   // IFX: accountHolder
+            $table->string('account_holder', 255)->nullable();   // IFX: accountHolder
             $table->string('nickname', 255)->nullable();
 
             // Базовые реквизиты счёта
             $table->string('account_number', 128)->nullable();
-            $table->string('iban', 128)->nullable();
+            $table->string('iban', 128);
             $table->string('sort_code', 64)->nullable();
             $table->string('swift_bic', 64)->nullable();
 

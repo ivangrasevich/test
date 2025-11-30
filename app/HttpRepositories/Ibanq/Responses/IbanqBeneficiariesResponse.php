@@ -12,7 +12,6 @@ final class IbanqBeneficiariesResponse extends Data
         public ?string $firstName,
         public ?string $lastName,
         public ?string $name,
-        public string $type,
         public ?string $email,
         public ?string $phone,
         public ?string $uniqueReference,

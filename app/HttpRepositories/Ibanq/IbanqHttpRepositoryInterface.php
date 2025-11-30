@@ -11,6 +11,7 @@ use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountListResponse;
 
 interface IbanqHttpRepositoryInterface
 {
@@ -22,7 +23,9 @@ interface IbanqHttpRepositoryInterface
 
     public function createBeneficiary(CreateBeneficiariesRequestDTO $dto): string;
 
-    public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array;
+    public function approveBeneficiary(string $beneficiaryId): void;
+
+    public function listBeneficiaryAccounts(string $beneficiaryId): IbanqBeneficiaryAccountListResponse;
 
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string;
 

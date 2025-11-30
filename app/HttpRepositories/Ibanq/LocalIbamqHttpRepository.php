@@ -7,7 +7,6 @@ namespace App\HttpRepositories\Ibanq;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
@@ -79,7 +78,7 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
     // Beneficiaries
     // -------------------------------------------------
 
-    public function listBeneficiaries(ListBeneficiariesRequestDTO $filters): IbanqBeneficiariesResponseList
+    public function listBeneficiaries(string $uniqueReference): IbanqBeneficiariesResponseList
     {
         $response = [
             'data' => [
@@ -111,6 +110,10 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
         return $this->generateUuid('ben', self::$beneficiaryCounter++);
     }
 
+    public function approveBeneficiary(string $beneficiaryId): void
+    {
+    }
+
     // -------------------------------------------------
     // Beneficiary Accounts
     // -------------------------------------------------
@@ -135,7 +138,7 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
 
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string
     {
-        // возвращаем только id (как из { "id": "..." }), каждый вызов — новый
+        // возвращаем только id (как из {"id": "..." }), каждый вызов — новый
         return $this->generateUuid('acc', self::$accountCounter++);
     }
 
@@ -143,12 +146,10 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
     // Payments
     // -------------------------------------------------
 
-    public function createPayment(CreatePaymentRequestDTO $dto): array
+    public function createPayment(CreatePaymentRequestDTO $dto): string
     {
         // пример ответа: {"id": "..."}
-        return [
-            'id' => $this->generateUuid('pay', self::$paymentCounter++),
-        ];
+        return  $this->generateUuid('pay', self::$paymentCounter++);
     }
 
     public function viewPayment(string $id): array
