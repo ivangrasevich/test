@@ -218,7 +218,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      */
     public function createPayment(CreatePaymentRequestDTO $dto): string
     {
-        $payload = $dto->toArray();
+        $payload = array_filter($dto->toArray(), static fn($value) => $value !== null);
 
         $response = $this->baseRequest()->post('/v2/payments', $payload);
         $this->handleResponseErrors($response);

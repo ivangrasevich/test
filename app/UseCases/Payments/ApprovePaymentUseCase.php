@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\UseCases\Payments;
+
+use RuntimeException;
+use App\Models\Payment;
+use App\Enums\SyncStatusEnum;
+use App\Enums\PaymentStatusEnum;
+use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
+use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
+
+final readonly class ApprovePaymentUseCase
+{
+    public function __construct(
+        private IbanqHttpRepositoryInterface $ibanq,
+    ) {
+    }
+
+    /**
+     * Админ нажал "Approve" в админке.
+     *
+     * 1) Проверяем статус и привязки.
+     * 2) Формируем DTO под IFX.
+     * 3) Делаем вызов в IFX и сохраняем ifx_payment_id / статус.
+     */
+    public function execute(int $paymentId): void
+    {
+        /** @var Payment|null $payment */
+        $payment = Payment::query()
+            ->with(['beneficiaryAccount.beneficiary', 'magmaPaymentRequest'])
+            ->where('id', $paymentId)
+            ->first();
+
+        if ($payment === null) {
+            throw new RuntimeException('Payment not found.');
+        }
+
+        // Разрешаем только ON_REVIEW
+        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
+            throw new RuntimeException('Payment is not in ON_REVIEW status.');
+        }
+
+        // Если уже есть ifx_payment_id — считаем, что платёж уже создан
+        if (!empty($payment->ifx_payment_id)) {
+            throw new RuntimeException('Payment already exists in IFX.');
+        }
+
+        $account = $payment->beneficiaryAccount;
+        if ($account === null) {
+            throw new RuntimeException('Beneficiary account is not attached to payment.');
+        }
+
+        $beneficiary = $account->beneficiary;
+
+        if (
+            $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
+            empty($beneficiary->ifx_beneficiary_id)
+        ) {
+            throw new RuntimeException('Beneficiary is not synced with IFX.');
+        }
+
+        if (
+            $account->status !== SyncStatusEnum::SYNCED->value ||
+            empty($account->ifx_account_id)
+        ) {
+            throw new RuntimeException('Beneficiary account is not synced with IFX.');
+        }
+
+        if ($payment->amount <= 0) {
+            throw new RuntimeException('Payment amount must be positive.');
+        }
+
+        if (empty($payment->currency)) {
+            throw new RuntimeException('Payment currency is required.');
+        }
+        $magma = $payment->magmaPaymentRequest;
+
+        $payment->status = PaymentStatusEnum::APPROVED->value;
+
+        try {
+            $purposeDto = null;
+            if (
+                $payment->purpose_code !== null ||
+                $payment->invoice_number !== null ||
+                $payment->invoice_date !== null
+            ) {
+                $purposeDto = new PurposeOfPaymentDTO(
+                    purposeCode: $payment->purpose_code,
+                    invoiceNumber: $payment->invoice_number,
+                    invoiceDate: $payment->invoice_date?->toDateString(),
+                );
+            }
+
+            $amountForIfx = $payment->amount / 100;
+
+            $dto = new CreatePaymentRequestDTO(
+                beneficiaryAccountId: $account->ifx_account_id,
+                amount: $amountForIfx,
+                currency: $payment->currency,
+                reference: $payment->reference ?? $payment->reference_2,
+                batchId: $payment->ifx_batch_id,
+                sendOn: $payment->send_on?->toDateString(),
+                arriveBy: $payment->arrive_by?->toDateString(),
+                paymentMethod: $payment->payment_method,
+                purposeOfPayment: $purposeDto,
+            );
+
+            $ifxPaymentId = $this->ibanq->createPayment($dto);
+
+            if (empty($ifxPaymentId)) {
+                throw new RuntimeException('Empty IFX payment id returned.');
+            }
+
+            $payment->ifx_payment_id = $ifxPaymentId;
+            $payment->status = PaymentStatusEnum::CREATED_ON_IFX->value;
+            $payment->save();
+
+            $magma->status = PaymentStatusEnum::CREATED_ON_IFX->value;
+            $magma->save();
+        } catch (\Throwable $e) {
+            $payment->status = PaymentStatusEnum::FAILED->value;
+            $payment->save();
+
+            $magma->status = PaymentStatusEnum::FAILED->value;
+            $magma->save();
+
+            throw $e;
+        }
+    }
+}

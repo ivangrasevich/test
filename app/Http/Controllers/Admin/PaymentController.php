@@ -4,11 +4,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Payment;
-use Illuminate\Http\Request; use App\Enums\PaymentStatusEnum;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use App\Enums\PaymentStatusEnum; use Illuminate\Contracts\View\View;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
+use App\UseCases\Payments\ApprovePaymentUseCase;
 use Illuminate\Contracts\Foundation\Application;
 use App\Http\Requests\Payment\UpdatePaymentRequest;
 
@@ -118,35 +119,22 @@ final class PaymentController extends Controller
             ->route('admin.' . $this->module . '.edit', $payment);
     }
 
-//    /**
-//     * 3) Аппрув платежа и отправка в IFX.
-//     */
-//    public function approve(
-//        Payment $payment,
-//        ApprovePaymentUseCase $useCase
-//    ): RedirectResponse {
-//        // Разрешаем аппрувить только ON_REVIEW
-//        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-//            $this->notify()->addError('Платёж нельзя отправить в IFX в текущем статусе.');
-//
-//            return redirect()
-//                ->route('admin.views.bank.' . $this->module . '.show', $payment);
-//        }
-//
-//        try {
-//            $useCase->execute($payment->id);
-//
-//            $this->notify()->addSuccess('Платёж отправлен в IFX на создание.');
-//
-//            return redirect()
-//                ->route('admin.views.bank.' . $this->module . '.show', $payment);
-//        } catch (\Throwable $e) {
-//            report($e);
-//
-//            $this->notify()->addError('Не удалось отправить платёж в IFX: ' . $e->getMessage());
-//
-//            return redirect()
-//                ->route('admin.views.bank.' . $this->module . '.show', $payment);
-//        }
-//    }
+    public function approve(
+        Payment $payment,
+        ApprovePaymentUseCase $useCase
+    ): RedirectResponse {
+        try {
+            $useCase->execute($payment->id);
+
+            $this->notify()->addSuccess('Платёж отправлен в IFX на создание.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            $this->notify()->addError(
+                'Не удалось отправить платёж в IFX: ' . $e->getMessage()
+            );
+        }
+
+        return redirect()->route('admin.payments.index', $payment);
+    }
 }
