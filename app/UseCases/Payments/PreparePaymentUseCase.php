@@ -109,10 +109,10 @@ readonly class PreparePaymentUseCase
         return new PreparedPaymentContext(
             paymentId: $payment->id,
             profileType: $magma->payee_profile_type ?? 'individual',
-            payeeName: $magma->payee_name,
+            payeeName: $magma->payee_name ?? '',
             payeeFirstName: $magma->payee_firstName,
             payeeLastName: $magma->payee_lastName,
-            payeeCountry: $magma->payee_address_country,
+            payeeCountry: $magma->payee_address_country ?? '',
             payeeRegistrationNumber: null,
             payeeEmail: null,
             payeePhone: null,
@@ -121,7 +121,7 @@ readonly class PreparePaymentUseCase
             bankCountry: $magma->payee_bank_country,
             currency: $payment->currency,
             amountMinor: $payment->amount,
-            reference: substr($magma->reference, 0, 35),
+            reference: substr($magma->reference ?? '', 0, 35),
             reference_2: $magma->reference_2,
             sendOn: $payment->send_on?->toDateString(),
             uniqueReference: $uniqueReference,
@@ -200,7 +200,7 @@ readonly class PreparePaymentUseCase
             $beneficiary->provider = BankEnum::IBANQ->value;
             $beneficiary->first_names = $ctx->payeeFirstName;
             $beneficiary->last_name = $ctx->payeeLastName;
-            $beneficiary->name = $ctx->payeeName;
+            $beneficiary->name = (string) $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
             $beneficiary->phone = $ctx->payeePhone;
@@ -243,7 +243,7 @@ readonly class PreparePaymentUseCase
                 return ['id' => $id];
             }
 
-            $type = $item->type ?? null;
+            $type = $ctx->profileType;
 
             if ($type === 'corporate') {
                 if (trim(($item->name ?? '')) === trim((string) $ctx->payeeName)) {
@@ -276,7 +276,7 @@ readonly class PreparePaymentUseCase
             $beneficiary->provider = BankEnum::IBANQ->value;
             $beneficiary->first_names = $ctx->payeeFirstName;
             $beneficiary->last_name = $ctx->payeeLastName;
-            $beneficiary->name = $ctx->payeeName;
+            $beneficiary->name = (string) $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
             $beneficiary->email = $ctx->payeeEmail;
             $beneficiary->phone = $ctx->payeePhone;
@@ -324,9 +324,9 @@ readonly class PreparePaymentUseCase
         $addressDto = new IbanqAddressDTO(
             addressLine1: $ctx->address->addressLine1,
             addressLine2: $ctx->address->addressLine2,
-            city:        $ctx->address->city,
+            city: $ctx->address->city ?? '',
             postCode:    $ctx->address->postCode,
-            country:     $ctx->address->country,
+            country: $ctx->address->country ?? '',
         );
 
         $request = new CreateBeneficiariesRequestDTO(

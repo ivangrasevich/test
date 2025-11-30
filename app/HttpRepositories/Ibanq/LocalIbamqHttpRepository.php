@@ -9,8 +9,9 @@ use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountResponse;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
-use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesAccountsRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountListResponse;
 
 final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
 {
@@ -117,23 +118,23 @@ final class LocalIbamqHttpRepository implements IbanqHttpRepositoryInterface
     // -------------------------------------------------
     // Beneficiary Accounts
     // -------------------------------------------------
-
-    public function listBeneficiaryAccounts(string $beneficiaryId, ListBeneficiariesAccountsRequestDTO $dto): array
+    public function listBeneficiaryAccounts(string $beneficiaryId): IbanqBeneficiaryAccountListResponse
     {
-        // в примере — "голый" массив без data/meta
-        return [
-            [
-                'id'             => 'cc12e19f-8f3e-4e56-b1bb-39282d47ad14cool',
-                'currency'       => 'GBP',
-                'accountHolder'  => 'Mr J and Mrs J Smith',
-                'nickname'       => 'John and Jane - Joint Account',
-                'accountNumber'  => 12668468,
-                'iban'           => 'PL60102010260000042270201111',
-                'sortCode'       => 404452,
-                'swiftBic'       => 'BREXPLPW',
-                'defaultReference' => 'Salary payment',
-            ],
-        ];
+        $account = IbanqBeneficiaryAccountResponse::from([
+            'id'               => 'cc12e19f-8f3e-4e56-b1bb-39282d47ad14cool',
+            'currency'         => 'GBP',
+            'accountHolder'    => 'Mr J and Mrs J Smith',
+            'nickname'         => 'John and Jane - Joint Account',
+            'accountNumber'    => '12668468',
+            'iban'             => 'PL60102010260000042270201111',
+            'sortCode'         => '404452',
+            'swiftBic'         => 'BREXPLPW',
+            'defaultReference' => 'Salary payment',
+        ]);
+
+        return IbanqBeneficiaryAccountListResponse::from([
+            'data' => [$account],
+        ]);
     }
 
     public function addBeneficiaryAccount(string $beneficiaryId, CreateBeneficiaryAccountRequestDTO $dto): string
