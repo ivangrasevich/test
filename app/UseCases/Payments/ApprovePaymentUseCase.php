@@ -79,6 +79,7 @@ final readonly class ApprovePaymentUseCase
         $magma = $payment->magmaPaymentRequest;
 
         $payment->status = PaymentStatusEnum::APPROVED->value;
+        $payment->save();
 
         try {
             $purposeDto = null;
