@@ -10,6 +10,7 @@ use App\Exceptions\IbanqClientException;
 use App\Exceptions\IbanqServerException;
 use Illuminate\Http\Client\PendingRequest;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
@@ -240,12 +241,13 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     /**
      * GET /payments/{paymentId} (viewPayment).
      */
-    public function viewPayment(string $id): array
+    public function viewPayment(string $id): IbanqPaymentResponse
     {
         $response = $this->baseRequest()->get("/payments/{$id}");
         $this->handleResponseErrors($response);
+dd($response->json());
 
-        return $response->json();
+        return IbanqPaymentResponse::from($response->json());
     }
 
     /* =========================================================

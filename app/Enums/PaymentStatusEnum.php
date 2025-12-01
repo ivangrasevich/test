@@ -12,5 +12,5 @@ enum PaymentStatusEnum: string
     case CREATED_ON_IFX = 'created_on_ifx';
     case COMPLETED = 'completed';
     case FAILED = 'failed';
-    case CANCELED = 'canceled';
+    case CANCELLED = 'cancelled';
 }

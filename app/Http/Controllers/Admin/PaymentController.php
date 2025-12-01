@@ -19,55 +19,28 @@ final class PaymentController extends Controller
 
     public function index(Request $request): View|Factory|Application
     {
-        $outgoingPayments = Payment::query()
-            ->select([
-                'id',
-                'beneficiary_account_id',
-                'amount',
-                'currency',
-                'status',
-                'ifx_status',
-                'type',
-                'created_at',
-            ])
-            ->where('type', 'PAYOUT')
-            ->with([
-                'beneficiaryAccount' => static function ($query) {
-                    $query->select('id', 'beneficiary_id', 'account_number', 'iban');
-                },
-                'beneficiaryAccount.beneficiary' => static function ($query) {
-                    $query->select('id', 'name', 'provider');
-                },
-            ])
-            ->orderByDesc('id')
-            ->get();
+        $filters = $request->only([
+            'status',
+            'beneficiary_name',
+            'iban',
+        ]);
 
-        $incomingPayments = Payment::query()
-            ->select([
-                'id',
-                'beneficiary_account_id',
-                'amount',
-                'currency',
-                'status',
-                'ifx_status',
-                'type',
-                'created_at',
-            ])
-            ->where('type', 'PAYIN')
+        $payments = Payment::query()
             ->with([
-                'beneficiaryAccount' => static function ($query) {
-                    $query->select('id', 'beneficiary_id', 'account_number', 'iban');
+                'beneficiaryAccount' => static function ($q) {
+                    $q->select('id', 'beneficiary_id', 'iban');
                 },
-                'beneficiaryAccount.beneficiary' => static function ($query) {
-                    $query->select('id', 'name', 'provider');
+                'beneficiaryAccount.beneficiary' => static function ($q) {
+                    $q->select('id', 'name', 'provider');
                 },
             ])
-            ->orderByDesc('id')
-            ->get();
+            ->filterRequest($filters)
+            ->paginate(50);
 
         return $this->view('admin.views.bank.' . $this->module . '.index', [
-            'outgoingPayments' => $outgoingPayments,
-            'incomingPayments' => $incomingPayments,
+            'payments' => $payments,
+            'statuses' => PaymentStatusEnum::cases(),
+            'filters'  => $filters,
         ]);
     }
 
@@ -126,12 +99,12 @@ final class PaymentController extends Controller
         try {
             $useCase->execute($payment->id);
 
-            $this->notify()->addSuccess('Платёж отправлен в IFX на создание.');
+            $this->notify()->addSuccess('Payment has been created on IFX');
         } catch (\Throwable $e) {
             report($e);
 
             $this->notify()->addError(
-                'Не удалось отправить платёж в IFX: ' . $e->getMessage()
+                'Something went wrong: ' . $e->getMessage()
             );
         }
 

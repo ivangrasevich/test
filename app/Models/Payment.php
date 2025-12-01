@@ -58,6 +58,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @method static Builder|Payment newModelQuery()
  * @method static Builder|Payment newQuery()
  * @method static Builder|Payment query()
+ * @method static Builder|Payment filterRequest()
  */
 class Payment extends Model
 {
@@ -105,6 +106,43 @@ class Payment extends Model
         'arrive_by' => 'date',
         'invoice_date' => 'date',
     ];
+
+    /**
+     * Фильтрация по данным запроса (status, beneficiary_name, iban).
+     *
+     * @param  Builder  $query
+     * @param  array<string, mixed>  $filters
+     */
+    public function scopeFilterRequest(Builder $query, array $filters): Builder
+    {
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (!empty($filters['beneficiary_name'])) {
+            $beneficiaryName = trim((string) $filters['beneficiary_name']);
+
+            $query->whereHas(
+                'beneficiaryAccount.beneficiary',
+                static function (Builder $q) use ($beneficiaryName): void {
+                    $q->where('name', $beneficiaryName);
+                }
+            );
+        }
+
+        if (!empty($filters['iban'])) {
+            $iban = trim((string) $filters['iban']);
+
+            $query->whereHas(
+                'beneficiaryAccount',
+                static function (Builder $q) use ($iban): void {
+                    $q->where('iban', $iban);
+                }
+            );
+        }
+
+        return $query;
+    }
 
     public function magmaPaymentRequest(): BelongsTo
     {

@@ -12,10 +12,9 @@
     <style>
         .sticky-sidebar {
             position: sticky;
-            top: 1rem; /* отступ сверху, чтобы не прилипало к самому краю */
+            top: 1rem;
         }
 
-        /* На маленьких экранах делаем обычное поведение */
         @media (max-width: 991.98px) {
             .sticky-sidebar {
                 position: static;
@@ -34,7 +33,7 @@
     <h1>Payment #{{ $payment->id }}</h1>
 
     <div class="row">
-        {{-- LEFT COLUMN: Payment + Beneficiary + Edit form + Approve --}}
+        {{-- LEFT COLUMN: Payment + Beneficiary + Edit form --}}
         <div class="col-md-7">
 
             {{-- Payment general info --}}
@@ -61,16 +60,10 @@
                     <p><strong>IFX Payment ID:</strong> {{ $payment->ifx_payment_id ?? '—' }}</p>
                     <p><strong>IFX Batch ID:</strong> {{ $payment->ifx_batch_id ?? '—' }}</p>
 
-                    @if($payment->error_code || $payment->error_message)
-                        <hr>
-                        <p class="text-danger mb-1"><strong>Error code:</strong> {{ $payment->error_code ?? '—' }}</p>
-                        <p class="text-danger"><strong>Error message:</strong> {{ $payment->error_message ?? '—' }}</p>
-                    @endif
-
-                    @if($payment->reference || $payment->full_reference)
+                    @if($payment->reference || $payment->reference_2)
                         <hr>
                         <p><strong>Reference:</strong> {{ $payment->reference ?? '—' }}</p>
-                        <p><strong>Full reference:</strong> {{ $payment->full_reference ?? '—' }}</p>
+                        <p><strong>Reference 2:</strong> {{ $payment->reference_2 ?? '—' }}</p>
                     @endif
                 </div>
             </div>
@@ -180,14 +173,14 @@
                             @enderror
                         </div>
 
-                        {{-- full_reference --}}
+                        {{-- reference_2 --}}
                         <div class="mb-3">
-                            <label for="full_reference" class="form-label">Full reference</label>
-                            <textarea id="full_reference"
-                                      name="full_reference"
-                                      class="form-control @error('full_reference') is-invalid @enderror"
-                                      rows="3">{{ old('full_reference', $payment->full_reference) }}</textarea>
-                            @error('full_reference')
+                            <label for="reference_2" class="form-label">Reference 2</label>
+                            <textarea id="reference_2"
+                                      name="reference_2"
+                                      class="form-control @error('reference_2') is-invalid @enderror"
+                                      rows="3">{{ old('reference_2', $payment->reference_2) }}</textarea>
+                            @error('reference_2')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
@@ -201,11 +194,9 @@
                 </div>
             </div>
 
-            {{-- Approve block --}}
-
         </div>
 
-        {{-- RIGHT COLUMN: MagmaPaymentRequest --}}
+        {{-- RIGHT COLUMN: MagmaPaymentRequest + Approve --}}
         <div class="col-md-5">
             <div class="sticky-sidebar">
                 @if($magma)
@@ -257,18 +248,23 @@
                                     </p>
 
                                     <p><strong>Customer ID:</strong> {{ $magma->customer_id ?? '—' }}</p>
-                                    <p><strong>Business profile ID:</strong> {{ $magma->business_profile_id ?? '—' }}
-                                    </p>
+                                    <p><strong>Business profile ID:</strong> {{ $magma->business_profile_id ?? '—' }}</p>
 
                                     <hr>
                                     <p><strong>Reference:</strong> {{ $magma->reference ?? '—' }}</p>
-                                    <p><strong>Full reference:</strong> {{ $magma->full_reference ?? '—' }}</p>
+                                    <p><strong>Reference 2:</strong> {{ $magma->reference_2 ?? '—' }}</p>
                                 </div>
 
                                 {{-- Payee --}}
                                 <div class="tab-pane fade" id="magma-payee" role="tabpanel">
-                                    <p><strong>Name:</strong> {{ $magma->payee_name }}</p>
-                                    <p><strong>IBAN:</strong> {{ $magma->payee_iban }}</p>
+                                    <p><strong>Name:</strong> {{ $magma->payee_name ?? '—' }}</p>
+                                    <p><strong>First name:</strong> {{ $magma->payee_firstName ?? '—' }}</p>
+                                    <p><strong>Last name:</strong> {{ $magma->payee_lastName ?? '—' }}</p>
+
+                                    <p><strong>IBAN:</strong> {{ $magma->payee_iban ?? '—' }}</p>
+                                    <p><strong>Account holder:</strong> {{ $magma->payee_account_holder ?? '—' }}</p>
+                                    <p><strong>Account number:</strong> {{ $magma->payee_account_number ?? '—' }}</p>
+
                                     <p><strong>Bank name:</strong> {{ $magma->payee_bank_name ?? '—' }}</p>
                                     <p><strong>Bank country:</strong> {{ $magma->payee_bank_country ?? '—' }}</p>
                                     <p><strong>SWIFT code:</strong> {{ $magma->payee_swift_code ?? '—' }}</p>
@@ -285,6 +281,9 @@
                                 {{-- Payer --}}
                                 <div class="tab-pane fade" id="magma-payer" role="tabpanel">
                                     <p><strong>Name:</strong> {{ $magma->payer_name ?? '—' }}</p>
+                                    <p><strong>First name:</strong> {{ $magma->payer_firstName ?? '—' }}</p>
+                                    <p><strong>Last name:</strong> {{ $magma->payer_lastName ?? '—' }}</p>
+
                                     <p><strong>IBAN:</strong> {{ $magma->payer_iban ?? '—' }}</p>
                                     <p><strong>Bank name:</strong> {{ $magma->payer_bank_name ?? '—' }}</p>
                                     <p><strong>Bank country:</strong> {{ $magma->payer_bank_country ?? '—' }}</p>

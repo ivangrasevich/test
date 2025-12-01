@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\HttpRepositories\Ibanq;
 
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\ListBeneficiariesRequestDTO;
@@ -31,7 +32,7 @@ interface IbanqHttpRepositoryInterface
 
     public function createPayment(CreatePaymentRequestDTO $dto): string;
 
-    public function viewPayment(string $id): array;
+    public function viewPayment(string $id): IbanqPaymentResponse;
 }
 
 //interface IbanqHttpRepositoryInterface
