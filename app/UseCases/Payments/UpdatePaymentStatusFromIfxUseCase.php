@@ -33,7 +33,6 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
             // предположим, что репозиторий умеет возвращать DTO со статусом IFX
             $ibanqPayment = $this->ibanq->viewPayment($payment->ifx_payment_id);
 
-        dd($ibanqPayment);
 //        } catch (\Throwable $e) {
 //            Log::error('Failed to fetch payment status from IFX', [
 //                'payment_id'      => $payment->id,

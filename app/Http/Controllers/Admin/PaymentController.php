@@ -7,6 +7,7 @@ use App\Models\Payment;
 use Illuminate\Http\Request;
 use App\Enums\PaymentStatusEnum; use Illuminate\Contracts\View\View;
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
 use App\UseCases\Payments\ApprovePaymentUseCase;
@@ -44,15 +45,12 @@ final class PaymentController extends Controller
         ]);
     }
 
-    /**
-     * 2) Форма редактирования Payment.
-     * Меняем только поля Payment, а не бенефициара.
-     */
     public function edit(Payment $payment): View|Factory|Application
     {
         $payment->load([
             'magmaPaymentRequest',
             'beneficiaryAccount.beneficiary',
+            'approvedBy',
         ]);
 
         return $this->view('admin.views.bank.' . $this->module . '.edit', [
@@ -88,8 +86,7 @@ final class PaymentController extends Controller
 
         $this->notify()->addUpdated($this->module);
 
-        return redirect()
-            ->route('admin.' . $this->module . '.edit', $payment);
+        return redirect()->route('admin.' . $this->module . '.edit', $payment);
     }
 
     public function approve(
@@ -97,7 +94,7 @@ final class PaymentController extends Controller
         ApprovePaymentUseCase $useCase
     ): RedirectResponse {
         try {
-            $useCase->execute($payment->id);
+            $useCase->execute($payment->id, (int) Auth::id());
 
             $this->notify()->addSuccess('Payment has been created on IFX');
         } catch (\Throwable $e) {

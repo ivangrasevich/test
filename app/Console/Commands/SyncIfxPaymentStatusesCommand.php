@@ -30,16 +30,9 @@ class SyncIfxPaymentStatusesCommand extends Command
     public function handle(): int
     {
         $this->info('Starting IFX payment status sync...');
-
-        $finalStatuses = [
-            PaymentStatusEnum::COMPLETED->value,
-            PaymentStatusEnum::FAILED->value,
-            PaymentStatusEnum::CANCELLED->value,
-        ];
-
         Payment::query()
             ->whereNotNull('ifx_payment_id')
-            ->whereNotIn('status', $finalStatuses)
+            ->where('status', PaymentStatusEnum::CREATED_ON_IFX->value)
             ->orderBy('id')
             ->chunkById(50, function ($payments): void {
 

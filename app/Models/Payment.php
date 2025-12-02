@@ -31,34 +31,28 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $arrive_by
  *
  * @property string|null $payment_method
- * @property string|null $charge_method
  *
  * @property string|null $purpose_code
  * @property string|null $invoice_number
  * @property Carbon|null $invoice_date
  *
- * @property string|null $ultimate_debtor_name
- * @property string|null $ultimate_debtor_identification_number
- * @property string|null $ultimate_debtor_street_name
- * @property string|null $ultimate_debtor_building_number
- * @property string|null $ultimate_debtor_building_name
- * @property string|null $ultimate_debtor_city
- * @property string|null $ultimate_debtor_country
- * @property string|null $ultimate_debtor_postcode
- *
  * @property string $status
  * @property string|null $ifx_status
+ *
+ * @property int|null $approved_by_id
+ * @property Carbon|null $approved_at
  *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
  * @property-read MagmaPaymentRequest $magmaPaymentRequest
  * @property-read BeneficiaryAccount|null $beneficiaryAccount
+ * @property-read User|null $approvedBy
  *
  * @method static Builder|Payment newModelQuery()
  * @method static Builder|Payment newQuery()
  * @method static Builder|Payment query()
- * @method static Builder|Payment filterRequest()
+ * @method static Builder|Payment filterRequest(array $filters)
  */
 class Payment extends Model
 {
@@ -82,29 +76,23 @@ class Payment extends Model
         'arrive_by',
 
         'payment_method',
-        'charge_method',
 
         'purpose_code',
         'invoice_number',
         'invoice_date',
 
-        'ultimate_debtor_name',
-        'ultimate_debtor_identification_number',
-        'ultimate_debtor_street_name',
-        'ultimate_debtor_building_number',
-        'ultimate_debtor_building_name',
-        'ultimate_debtor_city',
-        'ultimate_debtor_country',
-        'ultimate_debtor_postcode',
-
         'status',
         'ifx_status',
+
+        'approved_by_id',
+        'approved_at',
     ];
 
     protected $casts = [
         'send_on' => 'date',
         'arrive_by' => 'date',
         'invoice_date' => 'date',
+        'approved_at' => 'datetime',
     ];
 
     /**
@@ -152,5 +140,10 @@ class Payment extends Model
     public function beneficiaryAccount(): BelongsTo
     {
         return $this->belongsTo(BeneficiaryAccount::class, 'beneficiary_account_id');
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_id');
     }
 }

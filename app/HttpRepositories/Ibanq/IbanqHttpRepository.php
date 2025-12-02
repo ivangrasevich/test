@@ -245,7 +245,6 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     {
         $response = $this->baseRequest()->get("/payments/{$id}");
         $this->handleResponseErrors($response);
-dd($response->json());
 
         return IbanqPaymentResponse::from($response->json());
     }

@@ -7,7 +7,6 @@ use App\Services\RegisterService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use App\HttpRepositories\Ibanq\IbanqHttpRepository;
-use App\HttpRepositories\Ibanq\LocalIbamqHttpRepository;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,11 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->bind(IbanqHttpRepositoryInterface::class, static function ($app) {
-//            if (config('app.env') === 'production') {
-                return new IbanqHttpRepository();
-//            }
-//
-//            return new LocalIbamqHttpRepository();
+            return new IbanqHttpRepository();
         });
 
         $this->singleton();

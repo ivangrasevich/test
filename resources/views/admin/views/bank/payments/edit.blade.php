@@ -54,11 +54,16 @@
                     <p><strong>Arrive by:</strong> {{ $payment->arrive_by?->format('Y-m-d') ?? '—' }}</p>
 
                     <p><strong>Payment method:</strong> {{ $payment->payment_method ?? '—' }}</p>
-                    <p><strong>Charge method:</strong> {{ $payment->charge_method ?? '—' }}</p>
 
                     <p><strong>Magma Payment Request ID:</strong> {{ $payment->magma_payment_request_id }}</p>
                     <p><strong>IFX Payment ID:</strong> {{ $payment->ifx_payment_id ?? '—' }}</p>
                     <p><strong>IFX Batch ID:</strong> {{ $payment->ifx_batch_id ?? '—' }}</p>
+
+                    @if($payment->approvedBy || $payment->approved_at)
+                        <hr>
+                        <p><strong>Approved by:</strong> {{ $payment->approvedBy?->name ?? '—' }}</p>
+                        <p><strong>Approved at:</strong> {{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</p>
+                    @endif
 
                     @if($payment->reference || $payment->reference_2)
                         <hr>
@@ -240,11 +245,11 @@
                                     <p><strong>Execution type:</strong> {{ $magma->payment_execution_type ?? '—' }}</p>
                                     <p><strong>Channel type:</strong> {{ $magma->payment_channel_type ?? '—' }}</p>
 
-                                    <p><strong>Created at
-                                            (Magma):</strong> {{ $magma->created_at_magma?->format('Y-m-d H:i') ?? '—' }}
+                                    <p><strong>Created at (Magma):</strong>
+                                        {{ $magma->created_at_magma?->format('Y-m-d H:i') ?? '—' }}
                                     </p>
-                                    <p><strong>Completed at
-                                            (Magma):</strong> {{ $magma->completed_at_magma?->format('Y-m-d H:i') ?? '—' }}
+                                    <p><strong>Completed at (Magma):</strong>
+                                        {{ $magma->completed_at_magma?->format('Y-m-d H:i') ?? '—' }}
                                     </p>
 
                                     <p><strong>Customer ID:</strong> {{ $magma->customer_id ?? '—' }}</p>

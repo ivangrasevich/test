@@ -19,6 +19,13 @@ return new class extends Migration
             $table->unsignedBigInteger('magma_payment_request_id');
             $table->unsignedBigInteger('beneficiary_account_id')->nullable();
 
+            $table->string('status', 64)->default('new');
+            $table->string('ifx_status', 64)->nullable();
+
+            $table->unsignedBigInteger('approved_by_id')->nullable();
+
+            $table->timestamp('approved_at')->nullable();
+
             // Внешние идентификаторы IFX
             $table->string('ifx_payment_id', 64)
                 ->nullable()
@@ -32,7 +39,7 @@ return new class extends Migration
             $table->string('currency', 32);
             $table->string('type', 32)->index();
 
-            $table->string('reference', 255)->nullable(); // IFX: reference
+            $table->string('reference', 255)->nullable();
             $table->string('reference_2', 255)->nullable();
 
             // IFX: sendOn, arriveBy
@@ -41,28 +48,11 @@ return new class extends Migration
 
             // IFX: paymentMethod (в реквесте) / chargeMethod (в респонсе)
             $table->string('payment_method', 64)->nullable(); // FPS и т.п.
-            $table->string('charge_method', 64)->nullable();  // IFX: chargeMethod
 
             // IFX: purposeOfPayment.*
             $table->string('purpose_code', 128)->nullable();      // purposeOfPayment.purposeCode
             $table->string('invoice_number', 128)->nullable();    // purposeOfPayment.invoiceNumber
             $table->date('invoice_date')->nullable();             // purposeOfPayment.invoiceDate
-
-            // IFX: ultimateDebtor*
-            $table->string('ultimate_debtor_name', 255)->nullable();
-            $table->string('ultimate_debtor_identification_number', 128)->nullable();
-            $table->string('ultimate_debtor_street_name', 255)->nullable();
-            $table->string('ultimate_debtor_building_number', 64)->nullable();
-            $table->string('ultimate_debtor_building_name', 255)->nullable();
-            $table->string('ultimate_debtor_city', 128)->nullable();
-            $table->string('ultimate_debtor_country', 10)->nullable();
-            $table->string('ultimate_debtor_postcode', 64)->nullable();
-
-            // Наш внутренний статус процесса (оркестрация)
-            $table->string('status', 64)->default('new');
-
-            // Статус на стороне IFX (из детального респонса)
-            $table->string('ifx_status', 64)->nullable();
 
             $table->timestamps();
 
@@ -72,19 +62,23 @@ return new class extends Migration
             $table->index('ifx_status', 'idx_payments_ifx_status');
             $table->index('send_on', 'idx_payments_send_on');
             $table->index('arrive_by', 'idx_payments_arrive_by');
+            $table->index('approved_by_id', 'idx_payments_approved_by_id');
 
             // Внешние ключи
+            $table->foreign('approved_by_id')
+                ->references('id')
+                ->on('users')
+                ->onDelete('set null');
+
             $table
                 ->foreign('magma_payment_request_id')
                 ->references('id')
-                ->on('magma_payment_requests')
-                ->onDelete('cascade');
+                ->on('magma_payment_requests');
 
             $table
                 ->foreign('beneficiary_account_id')
                 ->references('id')
-                ->on('beneficiary_accounts')
-                ->onDelete('restrict');
+                ->on('beneficiary_accounts');
         });
     }
 
