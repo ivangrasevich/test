@@ -46,4 +46,8 @@ return [
         'client_secret' => env('IBANQ_CLIENT_SECRET'),
     ],
 
+    'gate' => [
+        'access_key' => env('GATE_ACCESS_KEY'),
+    ],
+
 ];
