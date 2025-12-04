@@ -1,113 +1,187 @@
-@php use App\Enums\PaymentStatusEnum; @endphp
 @php
-    @endphp
+    use App\Enums\PaymentStatusEnum;
+    use App\Models\Payment;
+    use Illuminate\Pagination\Paginator;
+
+    /** @var Paginator|Payment[] $payments */
+    /** @var array<string, mixed> $filters */
+    /** @var string $group */
+    /** @var PaymentStatusEnum[] $groupStatuses */
+
+    $currentGroup = $group ?? 'review';
+@endphp
 
 @extends('admin.layouts.master')
 
-@push('styles')
+@push('css')
     <style>
-        .payments-table td,
-        .payments-table th {
+        .payments-header {
+            margin-top: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .payments-tabs {
+            border: none;
+            margin-bottom: 1.25rem;
+        }
+
+        .payments-tabs .nav-link {
+            border-radius: 999px;
+            padding: 0.35rem 1.1rem;
+            margin-right: 0.4rem;
+            border: 1px solid transparent;
+            background-color: #f5f5f5;
+            color: #555;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .payments-tabs .nav-link:hover {
+            background-color: #e9ecef;
+            color: #333;
+            text-decoration: none;
+        }
+
+        .payments-tabs .nav-link:focus {
+            outline: none;
+            box-shadow: 0 0 0 0.12rem rgba(13, 110, 253, 0.25);
+        }
+
+        .payments-filters-card .card-body {
+            padding: 0.75rem 1rem;
+        }
+
+        .payments-filters-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #6c757d;
+        }
+
+        .payments-filters-row .form-group {
+            margin-bottom: 0.5rem;
+        }
+
+        .payments-filters-row .form-label {
+            font-size: 0.8rem;
+            margin-bottom: 0.1rem;
+        }
+
+        .payments-table thead th {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #6c757d;
+            border-top: none;
+        }
+
+        .payments-table tbody td {
             vertical-align: middle;
+            font-size: 0.88rem;
         }
 
-        .payments-table .text-nowrap {
-            white-space: nowrap;
-        }
-
-        .payments-table .col-created {
-            width: 130px;
-        }
-
-        .payments-table .col-type,
-        .payments-table .col-status,
-        .payments-table .col-ifx-status,
-        .payments-table .col-currency {
-            white-space: nowrap;
-            width: 1%;
-        }
-
-        .payments-table .col-amount {
-            width: 110px;
-        }
-
-        .payments-table .col-actions {
-            width: 170px;
-        }
-
-        @media (max-width: 767.98px) {
-            .payments-table td,
-            .payments-table th {
-                font-size: 12px;
-                padding: .35rem .5rem;
-            }
-
-            .payments-table .col-provider {
-                display: none;
-            }
-
-            .payments-table .col-iban {
-                display: none;
-            }
+        .payments-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 0.35rem; /* расстояние между кнопками */
         }
     </style>
 @endpush
 
 @section('content')
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1>Payments</h1>
+    <div class="d-flex justify-content-between align-items-center payments-header">
+        <div>
+            <h1 class="mb-0">Payments</h1>
+            <small class="text-muted">
+                Review and manage outgoing payments
+            </small>
+        </div>
     </div>
 
-    {{-- Filters --}}
-    <div class="card mb-3">
+    {{-- Tabs: review / processed --}}
+    <ul class="nav nav-pills payments-tabs">
+        <li class="nav-item">
+            <a class="nav-link {{ $currentGroup === 'review' ? 'active' : '' }}"
+               href="{{ route('admin.payments.index', array_merge(request()->except('page'), ['group' => 'review'])) }}">
+                To review / Failed
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ $currentGroup === 'processed' ? 'active' : '' }}"
+               href="{{ route('admin.payments.index', array_merge(request()->except('page'), ['group' => 'processed'])) }}">
+                Processed
+            </a>
+        </li>
+    </ul>
+
+    {{-- Filters (компактные) --}}
+    <div class="card mb-3 payments-filters-card">
         <div class="card-body">
+            <div class="payments-filters-label mb-2">
+                Filters
+            </div>
+
             <form method="GET" action="{{ route('admin.payments.index') }}">
-                <div class="row">
+                <input type="hidden" name="group" value="{{ $currentGroup }}">
+
+                <div class="row payments-filters-row">
                     {{-- Status --}}
-                    <div class="col-md-3 mb-2">
-                        <label for="status" class="form-label">Status</label>
-                        <select name="status"
-                                id="status"
-                                class="form-control">
-                            <option value="">Any</option>
-                            @foreach($statuses as $status)
-                                <option value="{{ $status->value }}"
-                                    {{ ($filters['status'] ?? null) === $status->value ? 'selected' : '' }}>
-                                    {{ $status->value }}
-                                </option>
-                            @endforeach
-                        </select>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label for="status" class="form-label">Status</label>
+                            <select name="status" id="status" class="form-control form-control-sm">
+                                <option value="">Any</option>
+                                @foreach ($groupStatuses as $statusEnum)
+                                    <option value="{{ $statusEnum->value }}"
+                                        {{ ($filters['status'] ?? '') === $statusEnum->value ? 'selected' : '' }}>
+                                        {{ $statusEnum->value }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
-                    {{-- Beneficiary name (точное совпадение) --}}
-                    <div class="col-md-4 mb-2">
-                        <label for="beneficiary_name" class="form-label">Beneficiary name</label>
-                        <input type="text"
-                               name="beneficiary_name"
-                               id="beneficiary_name"
-                               class="form-control"
-                               placeholder="Exact beneficiary name"
-                               value="{{ $filters['beneficiary_name'] ?? '' }}">
+                    {{-- Beneficiary name --}}
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="beneficiary_name" class="form-label">Beneficiary</label>
+                            <input type="text"
+                                   name="beneficiary_name"
+                                   id="beneficiary_name"
+                                   class="form-control form-control-sm"
+                                   placeholder="Name"
+                                   value="{{ $filters['beneficiary_name'] ?? '' }}">
+                        </div>
                     </div>
 
-                    {{-- IBAN (точное совпадение) --}}
-                    <div class="col-md-3 mb-2">
-                        <label for="iban" class="form-label">IBAN</label>
-                        <input type="text"
-                               name="iban"
-                               id="iban"
-                               class="form-control"
-                               placeholder="Exact IBAN"
-                               value="{{ $filters['iban'] ?? '' }}">
+                    {{-- IBAN --}}
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label for="iban" class="form-label">IBAN</label>
+                            <input type="text"
+                                   name="iban"
+                                   id="iban"
+                                   class="form-control form-control-sm"
+                                   placeholder="Exact IBAN"
+                                   value="{{ $filters['iban'] ?? '' }}">
+                        </div>
                     </div>
 
-                    <div class="col-md-2 mb-2 d-flex align-items-end justify-content-end">
-                        <button type="submit" class="btn btn-primary mr-2">
-                            Apply
-                        </button>
-                        <a href="{{ route('admin.payments.index') }}" class="btn btn-outline-secondary">
-                            Reset
-                        </a>
+                    {{-- Buttons --}}
+                    <div class="col-md-2 d-flex align-items-end justify-content-end">
+                        <div>
+                            <button type="submit" class="btn btn-sm btn-primary me-1">
+                                Apply
+                            </button>
+
+                            <a href="{{ route('admin.payments.index', ['group' => $currentGroup]) }}"
+                               class="btn btn-sm btn-light border">
+                                Reset
+                            </a>
+                        </div>
                     </div>
                 </div>
             </form>
@@ -115,96 +189,123 @@
     </div>
 
     {{-- Table --}}
-    @if($payments->isEmpty())
-        <p>No outgoing payments.</p>
-    @else
-        <div class="table-responsive">
-            <table class="table table-striped table-bordered mb-0 payments-table">
-                <thead>
-                <tr>
-                    <th class="text-nowrap col-created">Created at</th>
-                    <th class="col-type">Type</th>
-                    <th class="col-status">Status</th>
-                    <th class="text-nowrap col-ifx-status">IFX status</th>
-                    <th class="text-right text-nowrap col-amount">Amount</th>
-                    <th class="col-currency">Cur.</th>
-                    <th>Beneficiary</th>
-                    <th class="d-none d-md-table-cell col-provider">Provider</th>
-                    <th class="d-none d-lg-table-cell text-nowrap col-iban">IBAN</th>
-                    <th class="col-actions">Actions</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach($payments as $payment)
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive mb-0">
+                <table class="table table-striped mb-0 payments-table">
+                    <thead>
                     <tr>
-                        <td class="text-nowrap col-created">
-                            {{ $payment->created_at?->format('Y-m-d H:i') }}
-                        </td>
-
-                        <td class="col-type">{{ $payment->type }}</td>
-                        <td class="col-status">{{ $payment->status }}</td>
-
-                        <td class="col-ifx-status">
-                            {{ $payment->ifx_status ?? '—' }}
-                        </td>
-
-                        {{-- amount in minor units, без переносов --}}
-                        <td class="text-right text-nowrap col-amount">
-                            {!! str_replace(
-                                ' ',
-                                '&nbsp;',
-                                number_format($payment->amount / 100, 2, '.', ' ')
-                            ) !!}
-                        </td>
-
-                        <td class="col-currency">{{ $payment->currency }}</td>
-
-                        <td>
-                            {{ optional($payment->beneficiaryAccount?->beneficiary)->name ?? '—' }}
-                        </td>
-
-                        <td class="d-none d-md-table-cell col-provider">
-                            {{ optional($payment->beneficiaryAccount?->beneficiary)->provider ?? '—' }}
-                        </td>
-
-                        <td class="d-none d-lg-table-cell text-nowrap col-iban">
-                            {{ $payment->beneficiaryAccount?->iban ?? '—' }}
-                        </td>
-
-                        <td class="col-actions">
-                            <a href="{{ route('admin.payments.edit', $payment) }}"
-                               class="btn btn-sm btn-primary mb-1">
-                                Open
-                            </a>
-
-                            @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                                <form action="{{ route('admin.payments.approve', $payment) }}"
-                                      method="POST"
-                                      class="d-inline">
-                                    @csrf
-                                    <button type="submit"
-                                            class="btn btn-sm btn-success mb-1 ml-2"
-                                            onclick="return confirm('Send payment to IFX?')">
-                                        Approve
-                                    </button>
-                                </form>
-                            @else
-                                <button type="button"
-                                        class="btn btn-sm btn-secondary mb-1 ml-2"
-                                        disabled
-                                        title="Payment cannot be sent to IFX in this status">
-                                    Approve
-                                </button>
-                            @endif
-                        </td>
+                        <th>Created at</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>IFX status</th>
+                        <th class="text-end">Amount</th>
+                        <th>Cur.</th>
+                        <th>Beneficiary</th>
+                        <th>Provider</th>
+                        <th>IBAN</th>
+                        <th class="text-right">Actions</th>
                     </tr>
-                @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                    @forelse ($payments as $payment)
+                        @php
+                            $beneficiaryAccount = $payment->beneficiaryAccount;
+                            $beneficiary = $beneficiaryAccount?->beneficiary;
+
+                            $rowClass = '';
+                            if ($payment->status === PaymentStatusEnum::FAILED->value) {
+                                $rowClass = 'payments-row--failed';
+                            } elseif ($payment->status === PaymentStatusEnum::ON_REVIEW->value) {
+                                $rowClass = 'payments-row--on-review';
+                            }
+
+                            $statusBadgeClass = match ($payment->status) {
+                                PaymentStatusEnum::ON_REVIEW->value   => 'badge bg-warning text-dark',
+                                PaymentStatusEnum::FAILED->value      => 'badge bg-danger',
+                                PaymentStatusEnum::NEW->value,
+                                PaymentStatusEnum::PREPARING->value   => 'badge bg-secondary',
+                                PaymentStatusEnum::APPROVED->value    => 'badge bg-info text-dark',
+                                PaymentStatusEnum::CREATED_ON_IFX->value => 'badge bg-primary',
+                                PaymentStatusEnum::COMPLETED->value   => 'badge bg-success',
+                                PaymentStatusEnum::CANCELLED->value   => 'badge bg-dark',
+                                default                                => 'badge bg-light text-dark',
+                            };
+                        @endphp
+                        <tr class="{{ $rowClass }}">
+                            <td>{{ $payment->created_at?->format('Y-m-d H:i') ?? '—' }}</td>
+                            <td>{{ $payment->type }}</td>
+                            <td>
+                                <span class="{{ $statusBadgeClass }}">
+                                    {{ $payment->status }}
+                                </span>
+                            </td>
+                            <td>
+                                @if($payment->ifx_status)
+                                    <span class="badge bg-light text-muted">
+                                        {{ $payment->ifx_status }}
+                                    </span>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                {{ number_format($payment->amount / 100, 2, '.', ' ') }}
+                            </td>
+                            <td>{{ $payment->currency }}</td>
+                            <td>{{ $beneficiary?->name ?? '—' }}</td>
+                            <td>{{ $beneficiary?->provider ?? '—' }}</td>
+                            <td>{{ $beneficiaryAccount?->iban ?? '—' }}</td>
+                            <td class="text-right">
+                                <div class="payments-actions">
+                                    <a href="{{ route('admin.payments.edit', $payment) }}"
+                                       class="btn btn-sm btn-outline-primary">
+                                        Open
+                                    </a>
+
+                                    {{-- Approve / Cancel только в ON_REVIEW --}}
+                                    @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
+                                        <form action="{{ route('admin.payments.approve', $payment) }}"
+                                              method="POST"
+                                              onsubmit="return confirm('Send payment to IFX?')">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-success">
+                                                Approve
+                                            </button>
+                                        </form>
+
+                                        <form action="{{ route('admin.payments.cancel', $payment) }}"
+                                              method="POST"
+                                              onsubmit="return confirm('Cancel this payment?')">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger">
+                                                Cancel
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="10" class="text-center text-muted">
+                                No payments found.
+                            </td>
+                        </tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="mt-3">
-            {{ $payments->links() }}
-        </div>
-    @endif
+        @if($payments->hasPages())
+            <div class="card-footer">
+                <nav class="d-flex justify-content-center">
+                    {{ $payments->links('pagination::simple-bootstrap-5') }}
+                </nav>
+            </div>
+        @endif
+    </div>
 @endsection

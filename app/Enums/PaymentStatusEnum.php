@@ -13,4 +13,39 @@ enum PaymentStatusEnum: string
     case COMPLETED = 'completed';
     case FAILED = 'failed';
     case CANCELLED = 'cancelled';
+
+    /**
+     * Статусы, которые требуют внимания на первой вкладке (review).
+     */
+    public static function reviewStatuses(): array
+    {
+        return [
+            self::ON_REVIEW,
+            self::FAILED,
+            // если захочешь — сюда легко добавить NEW / PREPARING
+        ];
+    }
+
+    /**
+     * Уже рассмотренные/обработанные.
+     */
+    public static function processedStatuses(): array
+    {
+        return [
+            self::APPROVED,
+            self::CREATED_ON_IFX,
+            self::COMPLETED,
+            self::CANCELLED,
+        ];
+    }
+
+    public function isEditable(): bool
+    {
+        return $this === self::ON_REVIEW;
+    }
+
+    public function isCancellable(): bool
+    {
+        return $this === self::ON_REVIEW;
+    }
 }

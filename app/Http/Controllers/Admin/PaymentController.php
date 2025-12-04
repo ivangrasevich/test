@@ -20,11 +20,27 @@ final class PaymentController extends Controller
 
     public function index(Request $request): View|Factory|Application
     {
-        $filters = $request->only([
-            'status',
-            'beneficiary_name',
-            'iban',
-        ]);
+        $group = $request->get('group', 'review');
+
+        $groupStatusesEnum = $group === 'processed'
+            ? PaymentStatusEnum::processedStatuses()
+            : PaymentStatusEnum::reviewStatuses();
+
+        $groupStatusValues = array_map(
+            static fn (PaymentStatusEnum $s) => $s->value,
+            $groupStatusesEnum
+        );
+
+        $statusFilter = $request->get('status');
+        if (!in_array($statusFilter, $groupStatusValues, true)) {
+            $statusFilter = null;
+        }
+
+        $filters = [
+            'status'           => $statusFilter,
+            'beneficiary_name' => $request->get('beneficiary_name'),
+            'iban'             => $request->get('iban'),
+        ];
 
         $payments = Payment::query()
             ->with([
@@ -35,13 +51,18 @@ final class PaymentController extends Controller
                     $q->select('id', 'name', 'provider');
                 },
             ])
+            ->whereIn('status', $groupStatusValues)
             ->filterRequest($filters)
-            ->paginate(50);
+            ->orderByDesc('created_at')
+            ->simplePaginate(1)
+            ->appends($request->query());
 
         return $this->view('admin.views.bank.' . $this->module . '.index', [
-            'payments' => $payments,
-            'statuses' => PaymentStatusEnum::cases(),
-            'filters'  => $filters,
+            'payments'       => $payments,
+            'statuses'       => PaymentStatusEnum::cases(),
+            'filters'        => $filters,
+            'group'          => $group,
+            'groupStatuses'  => $groupStatusesEnum,
         ]);
     }
 
@@ -106,5 +127,22 @@ final class PaymentController extends Controller
         }
 
         return redirect()->route('admin.payments.index', $payment);
+    }
+
+    public function cancel(Payment $payment): RedirectResponse
+    {
+        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
+            $this->notify()->addError('Payment can only be cancelled in ON_REVIEW status.');
+
+            return redirect()
+                ->route('admin.' . $this->module . '.index', $payment);
+        }
+
+        $payment->status = PaymentStatusEnum::CANCELLED->value;
+        $payment->save();
+
+        $this->notify()->addSuccess('Payment has been cancelled.');
+
+        return redirect()->route('admin.' . $this->module . '.index', $payment);
     }
 }
