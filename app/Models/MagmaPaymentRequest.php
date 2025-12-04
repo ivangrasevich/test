@@ -15,61 +15,69 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property int $id
  *
- * @property string $external_key
- * @property string|null $external_type
- * @property string|null $external_status
- *
+ * @property string $transaction_id
  * @property int $amount
  * @property string $currency
- *
- * @property string|null $wallet_id
- * @property string|null $external_beneficiary_id
- * @property string|null $external_beneficiary_account_id
- * @property string|null $payment_execution_type
- * @property string|null $payment_channel_type
- * @property string|null $vendor
- * @property bool $is_own_funds_transfer
- * @property bool $is_advance_transaction
- *
- * @property string|null $company_name
- * @property string|null $reference
- * @property string|null $reference_2
- * @property Carbon|null $valued_at
+ * @property string|null $full_reference
  * @property Carbon|null $created_at_magma
- * @property Carbon|null $completed_at_magma
  *
- * @property int|null $customer_id
- * @property string|null $business_profile_id
+ * @property string $external_beneficiary_account_id
+ * @property string $external_beneficiary_id
  *
- * @property string|null $payee_name
- * @property string|null $payee_firstName
- * @property string|null $payee_lastName
- * @property string|null $payee_iban
- * @property string|null $payee_bank_name
- * @property string|null $payee_bank_country
- * @property string|null $payee_swift_code
- * @property string|null $payee_profile_type
- * @property string|null $payee_account_holder
- * @property string|null $payee_account_number
- * @property string|null $payee_address_country
- * @property string|null $payee_address_city
- * @property string|null $payee_address_post_code
- * @property string|null $payee_address_line1
- * @property string|null $payee_address_line2
- *
- * @property string|null $payer_name
- * @property string|null $payer_lastName
- * @property string|null $payer_firstName
- * @property string|null $payer_iban
+ * @property string $payer_iban
+ * @property string $payer_name
  * @property string|null $payer_bank_name
- * @property string|null $payer_bank_country
+ * @property string|null $payer_sort_code
  * @property string|null $payer_wallet_id
- * @property string|null $payer_profile_type
- * @property string|null $payer_address_country
- * @property string|null $payer_address_city
- * @property string|null $payer_address_post_code
- * @property string|null $payer_address_line1
+ * @property string|null $payer_swift_code
+ * @property string $payer_bank_country
+ * @property string $payer_profile_type
+ * @property string $payer_business_profile_id
+ * @property string $payer_registration_number
+ * @property string $payer_country_of_incorporation
+ * @property string $payer_address_city
+ * @property string $payer_address_country
+ * @property string $payer_address_post_code
+ * @property string $payer_address_line1
  * @property string|null $payer_address_line2
+ *
+ * @property string $payee_inn
+ * @property string $payee_iban
+ * @property string $payee_name
+ * @property string $payee_address_city
+ * @property string $payee_address_country
+ * @property string $payee_address_post_code
+ * @property string $payee_address_line1
+ * @property string|null $payee_address_line2
+ * @property string|null $payee_code_vo
+ * @property string $payee_bank_name
+ * @property string|null $payee_sort_code
+ * @property string|null $payee_wallet_id
+ * @property string $payee_swift_code
+ * @property string|null $payee_second_name
+ * @property string $payee_bank_country
+ * @property string $payee_profile_type
+ * @property string $payee_account_holder
+ * @property string $payee_account_number
+ * @property string $payee_beneficiary_id
+ * @property string|null $payee_account_holder_2
+ * @property string|null $payee_business_profile_id
+ * @property string|null $payee_registration_number
+ * @property string|null $payee_correspondent_bank_name
+ * @property string|null $payee_correspondent_bank_swift
+ * @property string $payee_country_of_incorporation
+ * @property string|null $payee_correspondent_bank_account
+ *
+ * @property string $beneficiary_registry_id
+ * @property string $beneficiary_registry_type
+ * @property string $beneficiary_registry_country
+ * @property string $beneficiary_registry_canonical_name
+ * @property string|null $beneficiary_registry_company_name
+ * @property string $beneficiary_registry_registration_number
+ * @property string|null $beneficiary_registry_inn
+ * @property string $beneficiary_registry_country_of_incorporation
+ * @property Carbon $beneficiary_registry_created_at
+ * @property Carbon $beneficiary_registry_updated_at
  *
  * @property string $status
  *
@@ -87,73 +95,77 @@ class MagmaPaymentRequest extends Model
     use HasFactory;
 
     protected $fillable = [
-        'external_key',
-        'external_type',
-        'external_status',
-
+        'transaction_id',
         'amount',
         'currency',
-
-        'wallet_id',
-        'external_beneficiary_id',
-        'external_beneficiary_account_id',
-        'payment_execution_type',
-        'payment_channel_type',
-        'vendor',
-
-        'is_own_funds_transfer',
-        'is_advance_transaction',
-
-        'company_name',
-        'reference',
-        'reference_2',
-        'valued_at',
+        'full_reference',
         'created_at_magma',
-        'completed_at_magma',
 
-        'customer_id',
-        'business_profile_id',
+        'external_beneficiary_account_id',
+        'external_beneficiary_id',
 
-        'payee_name',
-        'payee_firstName',
-        'payee_lastName',
-        'payee_iban',
-        'payee_bank_name',
-        'payee_bank_country',
-        'payee_swift_code',
-        'payee_profile_type',
-        'payee_account_holder',
-        'payee_account_number',
-        'payee_address_country',
-        'payee_address_city',
-        'payee_address_post_code',
-        'payee_address_line1',
-        'payee_address_line2',
-
-        'payer_name',
-        'payer_firstName',
-        'payer_lastName',
         'payer_iban',
+        'payer_name',
         'payer_bank_name',
-        'payer_bank_country',
+        'payer_sort_code',
         'payer_wallet_id',
+        'payer_swift_code',
+        'payer_bank_country',
         'payer_profile_type',
-        'payer_address_country',
+        'payer_business_profile_id',
+        'payer_registration_number',
+        'payer_country_of_incorporation',
         'payer_address_city',
+        'payer_address_country',
         'payer_address_post_code',
         'payer_address_line1',
         'payer_address_line2',
+
+        'payee_inn',
+        'payee_iban',
+        'payee_name',
+        'payee_address_city',
+        'payee_address_country',
+        'payee_address_post_code',
+        'payee_address_line1',
+        'payee_address_line2',
+        'payee_code_vo',
+        'payee_bank_name',
+        'payee_sort_code',
+        'payee_wallet_id',
+        'payee_swift_code',
+        'payee_second_name',
+        'payee_bank_country',
+        'payee_profile_type',
+        'payee_account_holder',
+        'payee_account_number',
+        'payee_beneficiary_id',
+        'payee_account_holder_2',
+        'payee_business_profile_id',
+        'payee_registration_number',
+        'payee_correspondent_bank_name',
+        'payee_correspondent_bank_swift',
+        'payee_country_of_incorporation',
+        'payee_correspondent_bank_account',
+
+        'beneficiary_registry_id',
+        'beneficiary_registry_type',
+        'beneficiary_registry_country',
+        'beneficiary_registry_canonical_name',
+        'beneficiary_registry_company_name',
+        'beneficiary_registry_registration_number',
+        'beneficiary_registry_inn',
+        'beneficiary_registry_country_of_incorporation',
+        'beneficiary_registry_created_at',
+        'beneficiary_registry_updated_at',
 
         'status',
     ];
 
     protected $casts = [
-        'valued_at'          => 'datetime',
-        'created_at_magma'   => 'datetime',
-        'completed_at_magma' => 'datetime',
-
-        'is_own_funds_transfer'  => 'bool',
-        'is_advance_transaction' => 'bool',
+        'created_at_magma'                 => 'datetime',
+        'beneficiary_registry_created_at'  => 'datetime',
+        'beneficiary_registry_updated_at'  => 'datetime',
     ];
 
     public function payment(): HasOne

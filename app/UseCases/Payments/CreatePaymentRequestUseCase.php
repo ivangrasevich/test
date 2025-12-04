@@ -18,15 +18,15 @@ class CreatePaymentRequestUseCase
     {
         return DB::transaction(function () use ($dto): Payment {
             $exists = MagmaPaymentRequest::query()
-                ->where('external_key', $dto->key)
+                ->where('transaction_id', $dto->transaction_id)
                 ->exists();
 
             if ($exists) {
-                throw new BusinessException('Payment with this external_key already exists');
+                throw new BusinessException('Payment with this transaction_id already exists');
             }
 
             $magma = new MagmaPaymentRequest();
-            $magma->external_key = $dto->key;
+            $magma->transaction_id = $dto->transaction_id;
             $magma->status = PaymentStatusEnum::NEW->value;
             $this->fillMagmaPaymentRequest($magma, $dto);
             $magma->save();
@@ -35,9 +35,10 @@ class CreatePaymentRequestUseCase
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
-            $payment->type = $dto->type;
-            $payment->reference = $dto->reference;
-            $payment->reference_2 = $dto->reference_2;
+
+            $payment->type = 'payout';
+
+            $payment->full_reference = $dto->full_reference;
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 
@@ -52,77 +53,83 @@ class CreatePaymentRequestUseCase
      */
     private function fillMagmaPaymentRequest(MagmaPaymentRequest $magma, ClientPaymentRequestData $dto): void
     {
-        // Основные поля
-        $magma->external_type = $dto->type;
-        $magma->external_status = $dto->status;
         $magma->amount = $this->toMinorUnits($dto->amount);
         $magma->currency = $dto->currency;
-        $magma->wallet_id = $dto->wallet_id;
-        $magma->payment_execution_type = $dto->payment_execution_type;
-        $magma->payment_channel_type = $dto->payment_channel_type;
-        $magma->vendor = $dto->vendor;
-        $magma->company_name = $dto->company_name;
-        $magma->reference = $dto->reference;
-        $magma->reference_2 = $dto->reference_2;
-
-        // Внешние идентификаторы
-        $magma->external_beneficiary_id = $dto->beneficiary_id;
-        $magma->external_beneficiary_account_id = $dto->beneficiary_account_id;
-
-        // Флаги
-        $magma->is_own_funds_transfer = $dto->is_own_funds_transfer;
-        $magma->is_advance_transaction = $dto->is_advance_transaction;
-
-        // Клиент / бизнес-профиль
-        $magma->customer_id = $dto->customer_id;
-        $magma->business_profile_id = $dto->business_profile_id;
-
-        // Даты Magma
-        $magma->valued_at = $this->parseDateTime($dto->valued_at);
+        $magma->full_reference = $dto->full_reference;
         $magma->created_at_magma = $this->parseDateTime($dto->created_at);
-        $magma->completed_at_magma = $this->parseDateTime($dto->completed_at);
+
+        $magma->external_beneficiary_account_id = $dto->beneficiary_account_id;
+        $magma->external_beneficiary_id = $dto->beneficiary_id;
 
         // --- PAYEE (бенефициар) ---
-        if ($dto->payee !== null) {
-            $magma->payee_name = $dto->payee->name;
-            $magma->payee_firstName = $dto->payee->fistName;
-            $magma->payee_lastName = $dto->payee->lastName;
-            $magma->payee_iban = $dto->payee->iban;
-            $magma->payee_bank_name = $dto->payee->bank_name;
-            $magma->payee_bank_country = $dto->payee->bank_country;
-            $magma->payee_swift_code = $dto->payee->swift_code;
-            $magma->payee_profile_type = $dto->payee->profile_type;
-            $magma->payee_account_holder = $dto->payee->account_holder;
-            $magma->payee_account_number = $dto->payee->account_number;
+        $payee = $dto->payee;
 
-            if ($dto->payee->address !== null) {
-                $magma->payee_address_country = $dto->payee->address->country;
-                $magma->payee_address_city = $dto->payee->address->city;
-                $magma->payee_address_post_code = $dto->payee->address->post_code;
-                $magma->payee_address_line1 = $dto->payee->address->address_line1;
-                $magma->payee_address_line2 = $dto->payee->address->address_line2;
-            }
+        $magma->payee_inn = $payee->inn;
+        $magma->payee_iban = $payee->iban;
+        $magma->payee_name = $payee->name;
+
+        if ($payee->address !== null) {
+            $magma->payee_address_city = $payee->address->city;
+            $magma->payee_address_country = $payee->address->country;
+            $magma->payee_address_post_code = $payee->address->post_code;
+            $magma->payee_address_line1 = $payee->address->address_line1;
+            $magma->payee_address_line2 = $payee->address->address_line2;
         }
+
+        $magma->payee_code_vo = $payee->code_vo;
+        $magma->payee_bank_name = $payee->bank_name;
+        $magma->payee_sort_code = $payee->sort_code;
+        $magma->payee_wallet_id = $payee->wallet_id;
+        $magma->payee_swift_code = $payee->swift_code;
+        $magma->payee_second_name = $payee->second_name;
+        $magma->payee_bank_country = $payee->bank_country;
+        $magma->payee_profile_type = $payee->profile_type;
+        $magma->payee_account_holder = $payee->account_holder;
+        $magma->payee_account_number = $payee->account_number;
+        $magma->payee_beneficiary_id = $payee->beneficiary_id;
+        $magma->payee_account_holder_2 = $payee->account_holder_2;
+        $magma->payee_business_profile_id = $payee->business_profile_id;
+        $magma->payee_registration_number = $payee->registration_number;
+        $magma->payee_correspondent_bank_name = $payee->correspondent_bank_name;
+        $magma->payee_correspondent_bank_swift = $payee->correspondent_bank_swift;
+        $magma->payee_country_of_incorporation = $payee->country_of_incorporation;
+        $magma->payee_correspondent_bank_account = $payee->correspondent_bank_account;
 
         // --- PAYER ---
-        if ($dto->payer !== null) {
-            $magma->payer_name = $dto->payer->name;
-            $magma->payee_firstName = $dto->payer->firstName;
-            $magma->payee_lastName = $dto->payer->lastName;
-            $magma->payer_iban = $dto->payer->iban;
-            $magma->payer_bank_name = $dto->payer->bank_name;
-            $magma->payer_bank_country = $dto->payer->bank_country;
-            $magma->payer_wallet_id = $dto->payer->wallet_id;
-            $magma->payer_profile_type = $dto->payer->profile_type;
+        $payer = $dto->payer;
 
-            if ($dto->payer->address !== null) {
-                $magma->payer_address_country = $dto->payer->address->country;
-                $magma->payer_address_city = $dto->payer->address->city;
-                $magma->payer_address_post_code = $dto->payer->address->post_code;
-                $magma->payer_address_line1 = $dto->payer->address->address_line1;
-                $magma->payer_address_line2 = $dto->payer->address->address_line2;
-            }
+        $magma->payer_iban = $payer->iban;
+        $magma->payer_name = $payer->name;
+        $magma->payer_bank_name = $payer->bank_name;
+        $magma->payer_sort_code = $payer->sort_code;
+        $magma->payer_wallet_id = $payer->wallet_id;
+        $magma->payer_swift_code = $payer->swift_code;
+        $magma->payer_bank_country = $payer->bank_country;
+        $magma->payer_profile_type = $payer->profile_type;
+        $magma->payer_business_profile_id = $payer->business_profile_id;
+        $magma->payer_registration_number = $payer->registration_number;
+        $magma->payer_country_of_incorporation = $payer->country_of_incorporation;
+
+        if ($payer->address !== null) {
+            $magma->payer_address_city = $payer->address->city;
+            $magma->payer_address_country = $payer->address->country;
+            $magma->payer_address_post_code = $payer->address->post_code;
+            $magma->payer_address_line1 = $payer->address->address_line1;
+            $magma->payer_address_line2 = $payer->address->address_line2;
         }
+
+        $registry = $dto->beneficiary_registry_data;
+
+        $magma->beneficiary_registry_id = $registry->_id;
+        $magma->beneficiary_registry_type = $registry->type;
+        $magma->beneficiary_registry_country = $registry->country;
+        $magma->beneficiary_registry_canonical_name = $registry->canonical_name;
+        $magma->beneficiary_registry_company_name = $registry->company_name;
+        $magma->beneficiary_registry_registration_number = $registry->registration_number;
+        $magma->beneficiary_registry_inn = $registry->inn;
+        $magma->beneficiary_registry_country_of_incorporation = $registry->country_of_incorporation;
+        $magma->beneficiary_registry_created_at = $this->parseDateTime($registry->created_at);
+        $magma->beneficiary_registry_updated_at = $this->parseDateTime($registry->updated_at);
     }
 
     /**

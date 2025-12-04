@@ -104,44 +104,41 @@ readonly class PreparePaymentUseCase
             country: $magma->payee_address_country,
         );
 
-        $uniqueReference = $this->generateUniqueReference($magma);
+        // Нормализуем профиль: из Magma 'COMPANY' -> 'corporate', 'INDIVIDUAL' -> 'individual'
+        $profileType = $this->normalizeProfileType($magma->payee_profile_type);
 
         return new PreparedPaymentContext(
             paymentId: $payment->id,
-            profileType: $magma->payee_profile_type ?? 'individual',
+            profileType: $profileType,
             payeeName: $magma->payee_name ?? '',
-            payeeFirstName: $magma->payee_firstName,
-            payeeLastName: $magma->payee_lastName,
+            payeeFirstName: null,                // теперь из Magma не приходят
+            payeeLastName: null,                 // теперь из Magma не приходят
             payeeCountry: $magma->payee_address_country ?? '',
-            payeeRegistrationNumber: null,
+            payeeRegistrationNumber: $magma->payee_registration_number ?? null,
             payeeEmail: null,
             payeePhone: null,
-            iban: $magma->payee_iban ?? '',
+            iban: $magma->payee_iban,
             swiftBic: $magma->payee_swift_code,
             bankCountry: $magma->payee_bank_country,
             currency: $payment->currency,
             amountMinor: $payment->amount,
-            reference: substr($magma->reference ?? '', 0, 35),
-            reference_2: $magma->reference_2,
+            full_reference: substr($magma->full_reference, 0, 35),
             sendOn: $payment->send_on?->toDateString(),
-            uniqueReference: $uniqueReference,
+            uniqueReference: $magma->beneficiary_registry_id,
             address: $address,
-            isOwnFundsTransfer: $magma->is_own_funds_transfer,
-            isAdvanceTransaction: $magma->is_advance_transaction,
             accountNumber: $magma->payee_account_number,
             bankName: $magma->payee_bank_name,
         );
     }
 
-    private function generateUniqueReference(MagmaPaymentRequest $magma): string
+    private function normalizeProfileType(?string $raw): string
     {
-        $base = sprintf(
-            '%s|%s',
-            $magma->payee_iban,
-            $magma->payee_name,
-        );
+        $value = strtolower((string) $raw);
 
-        return substr(md5($base), 0, 16);
+        return match ($value) {
+            'individual', 'person' => 'individual',
+            default => 'corporate',
+        };
     }
 
     // -------------------------------------------------
@@ -191,7 +188,6 @@ readonly class PreparePaymentUseCase
                 ->first();
 
             if ($existing !== null) {
-                // при желании можно тут обновить unique_reference/email/phone
                 return $existing;
             }
 
@@ -219,17 +215,6 @@ readonly class PreparePaymentUseCase
      */
     private function searchBeneficiaryInIbanq(PreparedPaymentContext $ctx): ?array
     {
-//        $filters = new ListBeneficiariesRequestDTO(
-//            uniqueReference: $ctx->uniqueReference,
-//            country: $ctx->payeeCountry,
-//            type: $ctx->profileType,
-//            name: null,
-//            workflowStatus: null,
-//            canApprove: null,
-//            offset: 0,
-//            limit: 1,
-//        );
-
         $response = $this->ibanq->listBeneficiaries($ctx->uniqueReference);
 
         foreach ($response->data ?? [] as $item) {
@@ -271,32 +256,32 @@ readonly class PreparePaymentUseCase
 
     private function createBeneficiaryCompletelyNew(PreparedPaymentContext $ctx): Beneficiary
     {
-            $beneficiary = new Beneficiary();
-            $beneficiary->beneficiary_type = $ctx->profileType;
-            $beneficiary->provider = BankEnum::IBANQ->value;
-            $beneficiary->first_names = $ctx->payeeFirstName;
-            $beneficiary->last_name = $ctx->payeeLastName;
-            $beneficiary->name = (string) $ctx->payeeName;
-            $beneficiary->unique_reference = $ctx->uniqueReference;
-            $beneficiary->email = $ctx->payeeEmail;
-            $beneficiary->phone = $ctx->payeePhone;
-            $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
+        $beneficiary = new Beneficiary();
+        $beneficiary->beneficiary_type = $ctx->profileType;
+        $beneficiary->provider = BankEnum::IBANQ->value;
+        $beneficiary->first_names = $ctx->payeeFirstName;
+        $beneficiary->last_name = $ctx->payeeLastName;
+        $beneficiary->name = (string) $ctx->payeeName;
+        $beneficiary->unique_reference = $ctx->uniqueReference;
+        $beneficiary->email = $ctx->payeeEmail;
+        $beneficiary->phone = $ctx->payeePhone;
+        $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
+        $beneficiary->save();
+
+        try {
+            $ibanqId = $this->createBeneficiaryInIbanq($ctx);
+
+            $beneficiary->ifx_beneficiary_id = $ibanqId;
+            $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
-            try {
-                $ibanqId = $this->createBeneficiaryInIbanq($ctx);
+            return $beneficiary;
+        } catch (\Throwable $e) {
+            $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
+            $beneficiary->save();
 
-                $beneficiary->ifx_beneficiary_id = $ibanqId;
-                $beneficiary->status = SyncStatusEnum::SYNCED->value;
-                $beneficiary->save();
-
-                return $beneficiary;
-            } catch (\Throwable $e) {
-                $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
-                $beneficiary->save();
-
-                throw $e;
-            }
+            throw $e;
+        }
     }
 
     private function createBeneficiaryInIbanqFromLocal(
@@ -325,7 +310,7 @@ readonly class PreparePaymentUseCase
             addressLine1: $ctx->address->addressLine1,
             addressLine2: $ctx->address->addressLine2,
             city: $ctx->address->city ?? '',
-            postCode:    $ctx->address->postCode,
+            postCode: $ctx->address->postCode,
             country: $ctx->address->country ?? '',
         );
 
@@ -416,7 +401,7 @@ readonly class PreparePaymentUseCase
         $account->bank_country = $ctx->bankCountry;
         $account->account_holder = $holder;
         $account->nickname = $holder;
-        $account->default_reference = $ctx->reference;
+        $account->default_reference = $ctx->full_reference;
         $account->status = SyncStatusEnum::LOCAL_ONLY->value;
         $account->account_number = $ctx->accountNumber;
         $account->save();
@@ -475,30 +460,4 @@ readonly class PreparePaymentUseCase
 
         return null;
     }
-
-//    // -------------------------------------------------
-//    // Валидация (на будущее, если вынесешь createRemotePayment в отдельный UseCase)
-//    // -------------------------------------------------
-//
-//    private function validateBeforePayment(
-//        Payment $payment,
-//        BeneficiaryAccount $account,
-//        PreparedPaymentContext $ctx,
-//    ): void {
-//        if ($account->status !== SyncStatusEnum::SYNCED->value || empty($account->ifx_account_id)) {
-//            throw new RuntimeException('Beneficiary account is not synced with Ibanq');
-//        }
-//
-//        if ($payment->status !== PaymentStatusEnum::PREPARING->value) {
-//            throw new RuntimeException('Payment is in invalid status for sending');
-//        }
-//
-//        if ($ctx->amountMinor <= 0) {
-//            throw new RuntimeException('Payment amount must be positive');
-//        }
-//
-//        if ($payment->currency !== $account->currency) {
-//            throw new RuntimeException('Payment currency does not match beneficiary account currency');
-//        }
-//    }
 }

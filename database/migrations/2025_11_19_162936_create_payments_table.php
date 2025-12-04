@@ -23,7 +23,6 @@ return new class extends Migration
             $table->string('ifx_status', 64)->nullable();
 
             $table->unsignedBigInteger('approved_by_id')->nullable();
-
             $table->timestamp('approved_at')->nullable();
 
             // Внешние идентификаторы IFX
@@ -39,8 +38,7 @@ return new class extends Migration
             $table->string('currency', 32);
             $table->string('type', 32)->index();
 
-            $table->string('reference', 255)->nullable();
-            $table->string('reference_2', 255)->nullable();
+            $table->string('full_reference', 255)->nullable();
 
             // IFX: sendOn, arriveBy
             $table->date('send_on')->nullable();
@@ -50,9 +48,9 @@ return new class extends Migration
             $table->string('payment_method', 64)->nullable(); // FPS и т.п.
 
             // IFX: purposeOfPayment.*
-            $table->string('purpose_code', 128)->nullable();      // purposeOfPayment.purposeCode
-            $table->string('invoice_number', 128)->nullable();    // purposeOfPayment.invoiceNumber
-            $table->date('invoice_date')->nullable();             // purposeOfPayment.invoiceDate
+            $table->string('purpose_code', 128)->nullable();
+            $table->string('invoice_number', 128)->nullable();
+            $table->date('invoice_date')->nullable();
 
             $table->timestamps();
 

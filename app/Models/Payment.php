@@ -24,8 +24,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $currency
  * @property string $type
  *
- * @property string|null $reference
- * @property string|null $reference_2
+ * @property string $full_reference
  *
  * @property Carbon|null $send_on
  * @property Carbon|null $arrive_by
@@ -69,8 +68,7 @@ class Payment extends Model
         'currency',
         'type',
 
-        'reference',
-        'reference_2',
+        'full_reference',
 
         'send_on',
         'arrive_by',

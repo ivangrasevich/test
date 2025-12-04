@@ -31,8 +31,7 @@ final class PreparedPaymentContext extends Data
         // Параметры платежа
         public string $currency,
         public int $amountMinor,
-        public string $reference,
-        public ?string $reference_2,
+        public string $full_reference,
         public ?string $sendOn,
 
         // Идемпотентность / связка с бенефициаром
@@ -40,10 +39,6 @@ final class PreparedPaymentContext extends Data
 
         // Адрес получателя
         public PreparedPayeeAddress $address,
-
-        // Флаги из Magma
-        public ?bool $isOwnFundsTransfer = null,
-        public ?bool $isAdvanceTransaction = null,
 
         // 🔽 Доп. данные для BeneficiaryAccount (из payee)
         public ?string $accountNumber = null,
