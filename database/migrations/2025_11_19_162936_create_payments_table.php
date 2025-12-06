@@ -43,15 +43,10 @@ return new class extends Migration
             // IFX: sendOn, arriveBy
             $table->date('send_on')->nullable();
             $table->date('arrive_by')->nullable();
-
-            // IFX: paymentMethod (в реквесте) / chargeMethod (в респонсе)
-            $table->string('payment_method', 64)->nullable(); // FPS и т.п.
-
-            // IFX: purposeOfPayment.*
             $table->string('purpose_code', 128)->nullable();
-            $table->string('invoice_number', 128)->nullable();
-            $table->date('invoice_date')->nullable();
 
+            // IFX: paymentMethod (в реквесте)
+            $table->string('payment_method', 64)->nullable(); // FPS и т.п.
             $table->timestamps();
 
             // Индексы

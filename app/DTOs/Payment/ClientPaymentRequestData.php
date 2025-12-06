@@ -9,14 +9,15 @@ final class ClientPaymentRequestData extends Data
 {
     public function __construct(
         public string $transaction_id,
+        public string $unique_reference,
         public float $amount,
         public string $currency,
 
-        public ?string $full_reference,
+        public string $full_reference,
         public ?string $created_at,
 
-        public string $beneficiary_account_id,
-        public string $beneficiary_id,
+        public ?string $beneficiary_account_id,
+        public ?string $beneficiary_id,
 
         public PaymentPayerData $payer,
         public PaymentPayeeData $payee,

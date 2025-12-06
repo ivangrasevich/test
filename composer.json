@@ -6,6 +6,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "ext-pdo": "*",
         "astrotomic/laravel-translatable": "^11.10",
         "bensampo/laravel-enum": "^6.12",
         "doctrine/dbal": "^3.6",
@@ -15,11 +16,11 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.7",
         "livewire/livewire": "^3.0",
+        "predis/predis": "^3.3",
         "rappasoft/laravel-livewire-tables": "^3.0",
+        "spatie/laravel-data": "^4.15",
         "tymon/jwt-auth": "^2.0",
-        "yoeunes/toastr": "^3.1",
-        "ext-pdo": "*",
-        "spatie/laravel-data": "^4.15"
+        "yoeunes/toastr": "^3.1"
     },
 
     "require-dev": {

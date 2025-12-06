@@ -92,6 +92,20 @@
 @endpush
 
 @section('content')
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     <div class="d-flex justify-content-between align-items-center payments-header">
         <div>
             <h1 class="mb-0">Payments</h1>
@@ -198,7 +212,7 @@
                         <th>Created at</th>
                         <th>Type</th>
                         <th>Status</th>
-                        <th>IFX status</th>
+                        <th>STATUS (BANK)</th>
                         <th class="text-end">Amount</th>
                         <th>Cur.</th>
                         <th>Beneficiary</th>
@@ -265,15 +279,17 @@
 
                                     {{-- Approve / Cancel только в ON_REVIEW --}}
                                     @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                                        <form action="{{ route('admin.payments.approve', $payment) }}"
-                                              method="POST"
-                                              onsubmit="return confirm('Send payment to IFX?')">
+                                        <form
+                                            action="{{ route('admin.payments.approve', $payment) }}"
+                                            method="POST"
+                                            data-loading-form
+                                        >
                                             @csrf
-                                            <button type="submit"
-                                                    class="btn btn-sm btn-success">
+                                            <button type="submit" class="btn btn-sm btn-success" data-loading-text="Approving...">
                                                 Approve
                                             </button>
                                         </form>
+
 
                                         <form action="{{ route('admin.payments.cancel', $payment) }}"
                                               method="POST"

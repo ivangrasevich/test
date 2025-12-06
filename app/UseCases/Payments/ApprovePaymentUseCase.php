@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use Throwable;
 use RuntimeException;
 use App\Models\Payment;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
+use App\Models\MagmaPaymentRequest;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
@@ -22,7 +24,7 @@ class ApprovePaymentUseCase
     /**
      * @param int $paymentId
      * @param int $approvedByUserId
-     * @throws \Throwable
+     * @throws Throwable
      */
     public function execute(int $paymentId, int $approvedByUserId): void
     {
@@ -100,7 +102,7 @@ class ApprovePaymentUseCase
                 beneficiaryAccountId: $account->ifx_account_id,
                 amount: $amountForIfx,
                 currency: $payment->currency,
-                reference: $payment->reference . '' . $payment->reference_2,
+                reference: $payment->full_reference,
                 batchId: $payment->ifx_batch_id,
                 sendOn: $payment->send_on?->toDateString(),
                 arriveBy: $payment->arrive_by?->toDateString(),
@@ -120,9 +122,9 @@ class ApprovePaymentUseCase
 
             $magma->status = PaymentStatusEnum::CREATED_ON_IFX->value;
             $magma->save();
-        } catch (\Throwable $e) {
-            // Ошибка при создании в IFX — статус FAILED, но факт того,
-            // кто нажимал Approve и когда — всё равно останется в БД.
+        } catch (Throwable $e) {
+            $this->logMagmaError($magma, $e);
+
             $payment->status = PaymentStatusEnum::FAILED->value;
             $payment->save();
 
@@ -131,6 +133,19 @@ class ApprovePaymentUseCase
 
             throw $e;
         }
+    }
+
+    private function logMagmaError(MagmaPaymentRequest $magma, Throwable $e): void
+    {
+        $errors = $magma->errors ?? [];
+
+        $errors[] = [
+            'stage' => 'approve_payment',
+            'error' => $e->getMessage(),
+        ];
+
+        $magma->errors = $errors;
+        $magma->save();
     }
 }
 

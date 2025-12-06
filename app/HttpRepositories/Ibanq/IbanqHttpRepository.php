@@ -5,9 +5,8 @@ namespace App\HttpRepositories\Ibanq;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use App\Exceptions\BusinessException;
 use Illuminate\Support\Facades\Cache;
-use App\Exceptions\IbanqClientException;
-use App\Exceptions\IbanqServerException;
 use Illuminate\Http\Client\PendingRequest;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
@@ -116,6 +115,8 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
      */
     public function updateBeneficiary(string $beneficiaryId, array $payload): void
     {
+        $payload = array_filter($payload, static fn($value) => $value !== null);
+
         $response = $this->baseRequest()
             ->patch("/v2/beneficiaries/{$beneficiaryId}", $payload);
 
@@ -187,12 +188,10 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     /**
      * PATCH /v2/beneficiaries/{beneficiaryId}/accounts/{beneficiaryAccountId}.
      */
-    public function updateBeneficiaryAccount(
-        string $beneficiaryId,
-        string $beneficiaryAccountId,
-        array $payload
-    ): void
+    public function updateBeneficiaryAccount(string $beneficiaryId, string $beneficiaryAccountId, array $payload): void
     {
+        $payload = array_filter($payload, static fn($value) => $value !== null);
+
         $response = $this->baseRequest()
             ->patch("/v2/beneficiaries/{$beneficiaryId}/accounts/{$beneficiaryAccountId}", $payload);
 
@@ -258,11 +257,11 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         $prefix = 'Ошибка на стороне ibanq: ';
 
         if ($response->serverError()) {
-            throw new IbanqServerException($prefix . $response->body());
+            throw new BusinessException($prefix . $response->body());
         }
 
         if ($response->clientError()) {
-            throw new IbanqClientException($prefix . $response->body());
+            throw new BusinessException($prefix . $response->body());
         }
     }
 

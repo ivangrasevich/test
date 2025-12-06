@@ -25,8 +25,13 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
 
         Route::prefix('payments')->name('payments.')->group(static function () {
             Route::get('/', [PaymentController::class, 'index'])->name('index');
+
             Route::get('{payment}', [PaymentController::class, 'edit'])->name('edit');
-            Route::put('{payment}', [PaymentController::class, 'update'])->name('update');
+            Route::put('{payment}/beneficiary', [PaymentController::class, 'updateBeneficiary'])
+                ->name('beneficiary.update');
+            Route::put('{payment}/beneficiary-account', [PaymentController::class, 'updateBeneficiaryAccount'])
+                ->name('beneficiary_account.update');
+
             Route::post('{payment}/approve', [PaymentController::class, 'approve'])->name('approve');
             Route::post('{payment}/cancel', [PaymentController::class, 'cancel'])->name('cancel');
         });

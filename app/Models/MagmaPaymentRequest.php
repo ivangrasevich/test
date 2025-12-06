@@ -16,12 +16,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int $id
  *
  * @property string $transaction_id
+ * @property string $unique_reference
  * @property int $amount
  * @property string $currency
- * @property string|null $full_reference
+ * @property string $full_reference
  * @property Carbon|null $created_at_magma
  *
- * @property string $external_beneficiary_account_id
+ * @property string|null $external_beneficiary_account_id
  * @property string $external_beneficiary_id
  *
  * @property string $payer_iban
@@ -33,8 +34,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $payer_bank_country
  * @property string $payer_profile_type
  * @property string $payer_business_profile_id
- * @property string $payer_registration_number
- * @property string $payer_country_of_incorporation
+ * @property string|null $payer_registration_number
+ * @property string|null $payer_country_of_incorporation
  * @property string $payer_address_city
  * @property string $payer_address_country
  * @property string $payer_address_post_code
@@ -58,27 +59,28 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $payee_bank_country
  * @property string $payee_profile_type
  * @property string $payee_account_holder
- * @property string $payee_account_number
+ * @property string|null $payee_account_number
  * @property string $payee_beneficiary_id
  * @property string|null $payee_account_holder_2
  * @property string|null $payee_business_profile_id
  * @property string|null $payee_registration_number
  * @property string|null $payee_correspondent_bank_name
  * @property string|null $payee_correspondent_bank_swift
- * @property string $payee_country_of_incorporation
+ * @property string|null $payee_country_of_incorporation
  * @property string|null $payee_correspondent_bank_account
  *
  * @property string $beneficiary_registry_id
- * @property string $beneficiary_registry_type
+ * @property string|null $beneficiary_registry_type
  * @property string $beneficiary_registry_country
- * @property string $beneficiary_registry_canonical_name
+ * @property string|null $beneficiary_registry_canonical_name
  * @property string|null $beneficiary_registry_company_name
- * @property string $beneficiary_registry_registration_number
+ * @property string|null $beneficiary_registry_registration_number
  * @property string|null $beneficiary_registry_inn
- * @property string $beneficiary_registry_country_of_incorporation
- * @property Carbon $beneficiary_registry_created_at
- * @property Carbon $beneficiary_registry_updated_at
+ * @property string|null $beneficiary_registry_country_of_incorporation
+ * @property Carbon|null $beneficiary_registry_created_at
+ * @property Carbon|null $beneficiary_registry_updated_at
  *
+ * @property array|null $errors
  * @property string $status
  *
  * @property Carbon|null $created_at
@@ -160,12 +162,15 @@ class MagmaPaymentRequest extends Model
         'beneficiary_registry_updated_at',
 
         'status',
+        'errors',
     ];
 
     protected $casts = [
         'created_at_magma'                 => 'datetime',
         'beneficiary_registry_created_at'  => 'datetime',
         'beneficiary_registry_updated_at'  => 'datetime',
+        'errors'                           => 'array',
+
     ];
 
     public function payment(): HasOne

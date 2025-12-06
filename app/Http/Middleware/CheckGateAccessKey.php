@@ -12,7 +12,6 @@ class CheckGateAccessKey
     public function handle(Request $request, Closure $next): Response
     {
         $providedKey = $request->header('Access-Token');
-
         $validKey = config('services.gate.access_key');
 
         if ($providedKey !== $validKey) {

@@ -27,6 +27,7 @@ class CreatePaymentRequestUseCase
 
             $magma = new MagmaPaymentRequest();
             $magma->transaction_id = $dto->transaction_id;
+            $magma->unique_reference = $dto->unique_reference;
             $magma->status = PaymentStatusEnum::NEW->value;
             $this->fillMagmaPaymentRequest($magma, $dto);
             $magma->save();
@@ -61,28 +62,26 @@ class CreatePaymentRequestUseCase
         $magma->external_beneficiary_account_id = $dto->beneficiary_account_id;
         $magma->external_beneficiary_id = $dto->beneficiary_id;
 
-        // --- PAYEE (бенефициар) ---
         $payee = $dto->payee;
 
         $magma->payee_inn = $payee->inn;
         $magma->payee_iban = $payee->iban;
         $magma->payee_name = $payee->name;
 
-        if ($payee->address !== null) {
-            $magma->payee_address_city = $payee->address->city;
-            $magma->payee_address_country = $payee->address->country;
-            $magma->payee_address_post_code = $payee->address->post_code;
-            $magma->payee_address_line1 = $payee->address->address_line1;
-            $magma->payee_address_line2 = $payee->address->address_line2;
-        }
+        $payeeAddress = $payee->address;
+        $magma->payee_address_city = $payeeAddress->city ?? '';
+        $magma->payee_address_country = $payeeAddress->country ?? '';
+        $magma->payee_address_post_code = $payeeAddress->post_code ?? '';
+        $magma->payee_address_line1 = $payeeAddress->address_line1 ?? '';
+        $magma->payee_address_line2 = $payeeAddress->address_line2;
 
         $magma->payee_code_vo = $payee->code_vo;
         $magma->payee_bank_name = $payee->bank_name;
         $magma->payee_sort_code = $payee->sort_code;
         $magma->payee_wallet_id = $payee->wallet_id;
-        $magma->payee_swift_code = $payee->swift_code;
+        $magma->payee_swift_code = $payee->swift_code ?? '';
         $magma->payee_second_name = $payee->second_name;
-        $magma->payee_bank_country = $payee->bank_country;
+        $magma->payee_bank_country = $payee->bank_country ?? '';
         $magma->payee_profile_type = $payee->profile_type;
         $magma->payee_account_holder = $payee->account_holder;
         $magma->payee_account_number = $payee->account_number;
@@ -110,13 +109,12 @@ class CreatePaymentRequestUseCase
         $magma->payer_registration_number = $payer->registration_number;
         $magma->payer_country_of_incorporation = $payer->country_of_incorporation;
 
-        if ($payer->address !== null) {
-            $magma->payer_address_city = $payer->address->city;
-            $magma->payer_address_country = $payer->address->country;
-            $magma->payer_address_post_code = $payer->address->post_code;
-            $magma->payer_address_line1 = $payer->address->address_line1;
-            $magma->payer_address_line2 = $payer->address->address_line2;
-        }
+        $payerAddress = $payer->address;
+        $magma->payer_address_city = $payerAddress->city ?? '';
+        $magma->payer_address_country = $payerAddress->country ?? '';
+        $magma->payer_address_post_code = $payerAddress->post_code ?? '';
+        $magma->payer_address_line1 = $payerAddress->address_line1 ?? '';
+        $magma->payer_address_line2 = $payerAddress->address_line2;
 
         $registry = $dto->beneficiary_registry_data;
 
@@ -128,8 +126,9 @@ class CreatePaymentRequestUseCase
         $magma->beneficiary_registry_registration_number = $registry->registration_number;
         $magma->beneficiary_registry_inn = $registry->inn;
         $magma->beneficiary_registry_country_of_incorporation = $registry->country_of_incorporation;
-        $magma->beneficiary_registry_created_at = $this->parseDateTime($registry->created_at);
-        $magma->beneficiary_registry_updated_at = $this->parseDateTime($registry->updated_at);
+
+        $magma->beneficiary_registry_created_at = Carbon::parse($registry->created_at);
+        $magma->beneficiary_registry_updated_at = Carbon::parse($registry->updated_at);
     }
 
     /**
@@ -141,7 +140,7 @@ class CreatePaymentRequestUseCase
     }
 
     /**
-     * Безопасный парсинг datetime-строк из Magma.
+     * Безопасный парсинг datetime-строк из Magma (для nullable-полей).
      */
     private function parseDateTime(?string $value): ?Carbon
     {

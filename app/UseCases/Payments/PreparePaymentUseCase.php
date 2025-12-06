@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use Throwable;
 use RuntimeException;
 use App\Enums\BankEnum;
 use App\Models\Payment;
@@ -11,6 +12,7 @@ use App\Models\Beneficiary;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
+use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\DTOs\Payment\PreparedPaymentContext;
@@ -65,21 +67,33 @@ readonly class PreparePaymentUseCase
         $payment->save();
 
         try {
-            // 1. Собираем контекст
-            $ctx = $this->buildContext($payment, $magma);
+            try {
+                $ctx = $this->buildContext($payment, $magma);
+            } catch (Throwable $e) {
+                $this->logMagmaError($magma, 'build_context', $e);
+                throw $e;
+            }
 
-            // 2. Обеспечиваем Beneficiary
-            $beneficiary = $this->ensureBeneficiary($ctx);
+            try {
+                $beneficiary = $this->ensureBeneficiary($ctx);
+            } catch (Throwable $e) {
+                $this->logMagmaError($magma, 'ensure_beneficiary', $e);
+                throw $e;
+            }
 
-            // 3. Обеспечиваем BeneficiaryAccount
-            $beneficiaryAccount = $this->ensureBeneficiaryAccount($beneficiary, $ctx);
+            try {
+                $beneficiaryAccount = $this->ensureBeneficiaryAccount($beneficiary, $ctx);
+            } catch (Throwable $e) {
+                $this->logMagmaError($magma, 'ensure_beneficiary_account', $e);
+                throw $e;
+            }
 
             // 4. Перевод оплаты на статус ON_REVIEW чтобы дальше решал админ
             $payment->beneficiary_account_id = $beneficiaryAccount->id;
             $payment->status = PaymentStatusEnum::ON_REVIEW->value;
             $payment->save();
 
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $payment->status = PaymentStatusEnum::FAILED->value;
             $payment->save();
 
@@ -90,9 +104,18 @@ readonly class PreparePaymentUseCase
         }
     }
 
-    // -------------------------------------------------
-    // Контекст
-    // -------------------------------------------------
+    private function logMagmaError(MagmaPaymentRequest $magma, string $stage, Throwable $e): void
+    {
+        $errors = $magma->errors ?? [];
+
+        $errors[] = [
+            'stage' => $stage,
+            'error' => $e->getMessage(),
+        ];
+
+        $magma->errors = $errors;
+        $magma->save();
+    }
 
     private function buildContext(Payment $payment, MagmaPaymentRequest $magma): PreparedPaymentContext
     {
@@ -104,16 +127,24 @@ readonly class PreparePaymentUseCase
             country: $magma->payee_address_country,
         );
 
-        // Нормализуем профиль: из Magma 'COMPANY' -> 'corporate', 'INDIVIDUAL' -> 'individual'
         $profileType = $this->normalizeProfileType($magma->payee_profile_type);
+
+        $fullName = $magma->payee_name;
+
+        if ($profileType === 'individual') {
+            [$firstName, $lastName] = $this->splitPersonName($fullName);
+        } else {
+            $firstName = null;
+            $lastName = null;
+        }
 
         return new PreparedPaymentContext(
             paymentId: $payment->id,
             profileType: $profileType,
-            payeeName: $magma->payee_name ?? '',
-            payeeFirstName: null,                // теперь из Magma не приходят
-            payeeLastName: null,                 // теперь из Magma не приходят
-            payeeCountry: $magma->payee_address_country ?? '',
+            payeeName: $fullName,
+            payeeFirstName: $firstName,
+            payeeLastName: $lastName,
+            payeeCountry: $magma->payee_address_country,
             payeeRegistrationNumber: $magma->payee_registration_number ?? null,
             payeeEmail: null,
             payeePhone: null,
@@ -124,26 +155,46 @@ readonly class PreparePaymentUseCase
             amountMinor: $payment->amount,
             full_reference: substr($magma->full_reference, 0, 35),
             sendOn: $payment->send_on?->toDateString(),
-            uniqueReference: $magma->beneficiary_registry_id,
+            uniqueReference: $magma->unique_reference,
+            accountHolder: $magma->payee_account_holder,
             address: $address,
             accountNumber: $magma->payee_account_number,
             bankName: $magma->payee_bank_name,
         );
     }
 
-    private function normalizeProfileType(?string $raw): string
+    private function splitPersonName(string $rawName): array
     {
-        $value = strtolower((string) $raw);
+        $name = trim(preg_replace('/\s+/', ' ', $rawName));
+        if ($name === '') {
+            return [null, null];
+        }
+
+        $parts = explode(' ', $name);
+
+        if (count($parts) === 1) {
+            return [$parts[0], null];
+        }
+
+        if (count($parts) === 2) {
+            return [$parts[0], $parts[1]];
+        }
+
+        $firstName = array_shift($parts);
+        $lastName = implode(' ', $parts);
+
+        return [$firstName, $lastName];
+    }
+
+    private function normalizeProfileType(string $raw): string
+    {
+        $value = strtolower($raw);
 
         return match ($value) {
             'individual', 'person' => 'individual',
             default => 'corporate',
         };
     }
-
-    // -------------------------------------------------
-    // Beneficiary
-    // -------------------------------------------------
 
     private function ensureBeneficiary(PreparedPaymentContext $ctx): Beneficiary
     {
@@ -203,6 +254,16 @@ readonly class PreparePaymentUseCase
             $beneficiary->ifx_beneficiary_id = $remote['id'];
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
+
+            $address = $ctx->address;
+            $beneficiaryAddress = new BeneficiaryAddress();
+            $beneficiaryAddress->beneficiary_id = $beneficiary->id;
+            $beneficiaryAddress->address_line1 = $address->addressLine1;
+            $beneficiaryAddress->address_line2 = $address->addressLine2;
+            $beneficiaryAddress->city = $address->city;
+            $beneficiaryAddress->postcode = $address->postCode;
+            $beneficiaryAddress->country = $address->country;
+            $beneficiaryAddress->save();
 
             return $beneficiary;
         }
@@ -268,6 +329,16 @@ readonly class PreparePaymentUseCase
         $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
         $beneficiary->save();
 
+        $address = $ctx->address;
+        $beneficiaryAddress = new BeneficiaryAddress();
+        $beneficiaryAddress->beneficiary_id = $beneficiary->id;
+        $beneficiaryAddress->address_line1 = $address->addressLine1;
+        $beneficiaryAddress->address_line2 = $address->addressLine2;
+        $beneficiaryAddress->city = $address->city;
+        $beneficiaryAddress->postcode = $address->postCode;
+        $beneficiaryAddress->country = $address->country;
+        $beneficiaryAddress->save();
+
         try {
             $ibanqId = $this->createBeneficiaryInIbanq($ctx);
 
@@ -276,7 +347,7 @@ readonly class PreparePaymentUseCase
             $beneficiary->save();
 
             return $beneficiary;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
             $beneficiary->save();
 
@@ -296,7 +367,7 @@ readonly class PreparePaymentUseCase
             $beneficiary->save();
 
             return $beneficiary;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
             $beneficiary->save();
 
@@ -369,7 +440,7 @@ readonly class PreparePaymentUseCase
             }
 
             return $this->createNewAccountAndSync($beneficiary, $ctx, $account);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
 
@@ -399,7 +470,7 @@ readonly class PreparePaymentUseCase
         $account->currency = $ctx->currency;
         $account->swift_bic = $ctx->swiftBic;
         $account->bank_country = $ctx->bankCountry;
-        $account->account_holder = $holder;
+        $account->account_holder = $ctx->accountHolder;
         $account->nickname = $holder;
         $account->default_reference = $ctx->full_reference;
         $account->status = SyncStatusEnum::LOCAL_ONLY->value;
@@ -432,7 +503,7 @@ readonly class PreparePaymentUseCase
             $account->save();
 
             return $account;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
 

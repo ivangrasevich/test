@@ -29,32 +29,20 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
             return;
         }
 
-//        try {
-            // предположим, что репозиторий умеет возвращать DTO со статусом IFX
+        try {
             $ibanqPayment = $this->ibanq->viewPayment($payment->ifx_payment_id);
-
-//        } catch (\Throwable $e) {
-//            Log::error('Failed to fetch payment status from IFX', [
-//                'payment_id'      => $payment->id,
-//                'ifx_payment_id'  => $payment->ifx_payment_id,
-//                'exception_class' => $e::class,
-//                'message'         => $e->getMessage(),
-//            ]);
-//
-//            return;
-//        }
-
-        // допустим, у DTO есть поле status (строка) и, возможно, дополнительные данные
-        $ifxStatus = $ibanqPayment->status ?? null;
-
-        if ($ifxStatus === null) {
-            Log::warning('Empty IFX status received', [
-                'payment_id'     => $payment->id,
-                'ifx_payment_id' => $payment->ifx_payment_id,
+        } catch (\Throwable $e) {
+            Log::error('Failed to fetch payment status from IFX', [
+                'payment_id'      => $payment->id,
+                'ifx_payment_id'  => $payment->ifx_payment_id,
+                'exception_class' => $e::class,
+                'message'         => $e->getMessage(),
             ]);
 
             return;
         }
+
+        $ifxStatus = $ibanqPayment->status;
 
         $localStatus = $this->mapIfxStatusToLocal($ifxStatus, $payment->status);
 
@@ -65,9 +53,6 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
 
         $payment->ifx_status = $ifxStatus;
         $payment->status = $localStatus;
-
-        // при желании можно ещё сохранить какие-то доп. поля из $ibanqPayment
-
         $payment->save();
 
         Log::info('Payment status updated from IFX', [
@@ -84,12 +69,12 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
      */
     private function mapIfxStatusToLocal(string $ifxStatus, string $currentLocalStatus): string
     {
-        $ifxStatus = strtoupper($ifxStatus);
+        $ifxStatus = strtolower($ifxStatus);
 
         return match ($ifxStatus) {
-            'COMPLETED', 'EXECUTED', 'SETTLED' => PaymentStatusEnum::COMPLETED->value,
-            'FAILED', 'REJECTED', 'CANCELLED'  => PaymentStatusEnum::FAILED->value,
-            default                            => $currentLocalStatus, // например, SENT_TO_IFX / PROCESSING
+            'completed', 'executed', 'approved' => PaymentStatusEnum::COMPLETED->value,
+            'failed', 'rejected', 'cancelled'  => PaymentStatusEnum::FAILED->value,
+            default                            => $currentLocalStatus,
         };
     }
 }

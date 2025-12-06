@@ -36,6 +36,7 @@ final class PreparedPaymentContext extends Data
 
         // Идемпотентность / связка с бенефициаром
         public string $uniqueReference,
+        public string $accountHolder,
 
         // Адрес получателя
         public PreparedPayeeAddress $address,

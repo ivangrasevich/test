@@ -19,8 +19,8 @@ final class PaymentPayerData extends Data
         public string $bank_country,
         public string $profile_type,
         public string $business_profile_id,
-        public string $registration_number,
-        public string $country_of_incorporation,
+        public ?string $registration_number,
+        public ?string $country_of_incorporation,
 
         public PaymentAddressData $address,
     ) {
