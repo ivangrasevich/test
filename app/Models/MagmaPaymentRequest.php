@@ -56,7 +56,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $payee_wallet_id
  * @property string $payee_swift_code
  * @property string|null $payee_second_name
- * @property string $payee_bank_country
+ * @property string|null $payee_bank_country
  * @property string $payee_profile_type
  * @property string $payee_account_holder
  * @property string|null $payee_account_number

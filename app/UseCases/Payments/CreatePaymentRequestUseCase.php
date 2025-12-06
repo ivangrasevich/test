@@ -43,7 +43,7 @@ class CreatePaymentRequestUseCase
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 
-            PreparePaymentJob::dispatch($payment->id);
+            PreparePaymentJob::dispatchSync($payment->id);
 
             return $payment;
         });
@@ -79,9 +79,9 @@ class CreatePaymentRequestUseCase
         $magma->payee_bank_name = $payee->bank_name;
         $magma->payee_sort_code = $payee->sort_code;
         $magma->payee_wallet_id = $payee->wallet_id;
-        $magma->payee_swift_code = $payee->swift_code ?? '';
+        $magma->payee_swift_code = $payee->swift_code;
         $magma->payee_second_name = $payee->second_name;
-        $magma->payee_bank_country = $payee->bank_country ?? '';
+        $magma->payee_bank_country = $payee->bank_country;
         $magma->payee_profile_type = $payee->profile_type;
         $magma->payee_account_holder = $payee->account_holder;
         $magma->payee_account_number = $payee->account_number;

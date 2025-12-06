@@ -18,7 +18,7 @@ final class PaymentPayeeData extends Data
         public ?string $bank_name,
         public ?string $sort_code,
         public ?string $wallet_id,
-        public ?string $swift_code,
+        public string $swift_code,
         public ?string $second_name,
         public ?string $bank_country,
         public string $profile_type,
