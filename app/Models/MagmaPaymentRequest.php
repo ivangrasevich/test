@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $created_at_magma
  *
  * @property string|null $external_beneficiary_account_id
- * @property string $external_beneficiary_id
+ * @property string|null $external_beneficiary_id
  *
  * @property string $payer_iban
  * @property string $payer_name
@@ -51,7 +51,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $payee_address_line1
  * @property string|null $payee_address_line2
  * @property string|null $payee_code_vo
- * @property string $payee_bank_name
+ * @property string|null $payee_bank_name
  * @property string|null $payee_sort_code
  * @property string|null $payee_wallet_id
  * @property string $payee_swift_code
@@ -71,7 +71,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property string $beneficiary_registry_id
  * @property string|null $beneficiary_registry_type
- * @property string $beneficiary_registry_country
+ * @property string|null $beneficiary_registry_country
  * @property string|null $beneficiary_registry_canonical_name
  * @property string|null $beneficiary_registry_company_name
  * @property string|null $beneficiary_registry_registration_number

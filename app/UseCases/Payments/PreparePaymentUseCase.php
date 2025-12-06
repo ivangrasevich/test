@@ -165,7 +165,7 @@ readonly class PreparePaymentUseCase
 
     private function splitPersonName(string $rawName): array
     {
-        $name = trim(preg_replace('/\s+/', ' ', $rawName));
+        $name = trim((string) preg_replace('/\s+/', ' ', $rawName));
         if ($name === '') {
             return [null, null];
         }

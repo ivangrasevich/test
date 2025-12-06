@@ -81,14 +81,7 @@ class UpdateBeneficiaryDataUseCase
         Beneficiary $beneficiary,
         BeneficiaryAddress $address
     ): array {
-        $root = [
-            'name' => $beneficiary->name,
-        ];
-
-        $root = array_filter(
-            $root,
-            static fn ($value) => $value !== null && $value !== ''
-        );
+        $root = ['name' => $beneficiary->name, ];
 
         $root['address'] = [
             'addressLine1' => $address->address_line1,
