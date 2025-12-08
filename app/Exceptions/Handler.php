@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use function Sentry\configureScope;
 use Throwable;
+use Sentry\State\Scope;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 
 class Handler extends ExceptionHandler
@@ -42,6 +44,22 @@ class Handler extends ExceptionHandler
      *
      * @return void
      */
+    public function report(Throwable $exception)
+    {
+        if (app()->bound('sentry') && $this->shouldReport($exception)) {
+            if ($exception instanceof AbstractException) {
+                if ($exception->getTag() !== null) {
+                    configureScope(function (Scope $scope) use ($exception): void {
+                        $scope->setTag('check', $exception->getTag());
+                    });
+                }
+            }
+            app('sentry')->captureException($exception);
+        }
+
+        parent::report($exception);
+    }
+
     public function register()
     {
         $this->reportable(function (Throwable $e) {
