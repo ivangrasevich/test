@@ -60,7 +60,7 @@ final class PaymentController extends Controller
             ])
             ->whereIn('status', $groupStatusValues)
             ->filterRequest($filters)
-            ->orderByDesc('created_at')
+            ->orderByDesc('status')
             ->simplePaginate(50)
             ->appends($request->query());
 
