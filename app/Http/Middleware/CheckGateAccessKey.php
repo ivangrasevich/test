@@ -12,9 +12,16 @@ class CheckGateAccessKey
     public function handle(Request $request, Closure $next): Response
     {
         $providedKey = $request->header('Access-Token');
+
+        if (empty($providedKey)) {
+            return response()->json([
+                'message' => 'Forbidden: access token is missing',
+            ], 403);
+        }
+
         $validKey = config('services.gate.access_key');
 
-        if ($providedKey !== $validKey) {
+        if (!hash_equals($validKey, $providedKey)) {
             return response()->json([
                 'message' => 'Forbidden: invalid access key',
             ], 403);
