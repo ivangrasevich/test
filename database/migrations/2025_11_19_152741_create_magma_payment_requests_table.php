@@ -45,8 +45,8 @@ return new class extends Migration
             // payer.address.*
             $table->string('payer_address_city', 128);            // payer.address.city
             $table->string('payer_address_country', 10);          // payer.address.country
-            $table->string('payer_address_post_code', 64);        // payer.address.post_code
-            $table->string('payer_address_line1', 255);           // payer.address.address_line1
+            $table->string('payer_address_post_code', 64)->nullable();        // payer.address.post_code
+            $table->string('payer_address_line1', 255)->nullable();           // payer.address.address_line1
             $table->string('payer_address_line2', 255)->nullable(); // payer.address.address_line2
 
             // --- Денормализованные данные по PAYEE (бенефициар) ---

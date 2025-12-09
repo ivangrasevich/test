@@ -22,7 +22,7 @@ class StorePaymentRequest extends FormRequest
             'data.amount' => ['required', 'numeric'],
             'data.currency' => ['required', 'string', 'max:32'],
 
-            'data.full_reference' => ['nullable', 'string', 'max:1024'],
+            'data.full_reference' => ['required', 'string', 'max:1024'],
             'data.created_at' => ['nullable', 'date'],
 
             'data.beneficiary_account_id' => ['nullable', 'string', 'max:90'],
@@ -44,8 +44,8 @@ class StorePaymentRequest extends FormRequest
             'data.payer.address' => ['required', 'array'],
             'data.payer.address.city' => ['required', 'string', 'max:128'],
             'data.payer.address.country' => ['required', 'string', 'max:10'],
-            'data.payer.address.post_code' => ['required', 'string', 'max:64'],
-            'data.payer.address.address_line1' => ['required', 'string', 'max:255'],
+            'data.payer.address.post_code' => ['nullable', 'string', 'max:64'],
+            'data.payer.address.address_line1' => ['nullable', 'string', 'max:255'],
             'data.payer.address.address_line2' => ['nullable', 'string', 'max:255'],
 
             'data.payee' => ['required', 'array'],

@@ -11,9 +11,9 @@ final class PreparedPayeeAddress extends Data
     public function __construct(
         public ?string $addressLine1,
         public ?string $addressLine2,
-        public ?string $city,
+        public string $city,
         public ?string $postCode,
-        public ?string $country,
+        public string $country,
     ) {
     }
 }

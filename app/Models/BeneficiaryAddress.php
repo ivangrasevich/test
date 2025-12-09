@@ -18,9 +18,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property string|null $address_line1
  * @property string|null $address_line2
- * @property string|null $city
+ * @property string $city
  * @property string|null $postcode
- * @property string|null $country
+ * @property string $country
  *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
