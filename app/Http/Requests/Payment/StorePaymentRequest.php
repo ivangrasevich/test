@@ -49,7 +49,7 @@ class StorePaymentRequest extends FormRequest
             'data.payer.address.address_line2' => ['nullable', 'string', 'max:255'],
 
             'data.payee' => ['required', 'array'],
-            'data.payee.inn' => ['required', 'string', 'max:32'],
+            'data.payee.inn' => ['nullable', 'string', 'max:32'],
             'data.payee.iban' => ['required', 'string', 'max:34'],
             'data.payee.name' => ['required', 'string', 'max:255'],
 

@@ -43,6 +43,7 @@ class Handler extends ExceptionHandler
      * Register the exception handling callbacks for the application.
      *
      * @return void
+     * @throws Throwable
      */
     public function report(Throwable $exception)
     {

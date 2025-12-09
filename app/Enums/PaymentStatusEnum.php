@@ -20,9 +20,10 @@ enum PaymentStatusEnum: string
     public static function reviewStatuses(): array
     {
         return [
+            self::NEW,
+            self::PREPARING,
             self::ON_REVIEW,
             self::FAILED,
-            // если захочешь — сюда легко добавить NEW / PREPARING
         ];
     }
 

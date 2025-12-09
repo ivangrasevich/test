@@ -50,7 +50,7 @@ return new class extends Migration
             $table->string('payer_address_line2', 255)->nullable(); // payer.address.address_line2
 
             // --- Денормализованные данные по PAYEE (бенефициар) ---
-            $table->string('payee_inn', 32);                 // payee.inn
+            $table->string('payee_inn', 32)->nullable();                 // payee.inn
             $table->string('payee_iban', 34)->nullable();    // payee.iban
             $table->string('payee_name', 255);               // payee.name
 

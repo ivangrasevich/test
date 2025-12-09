@@ -42,7 +42,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $payer_address_line1
  * @property string|null $payer_address_line2
  *
- * @property string $payee_inn
+ * @property string|null $payee_inn
  * @property string $payee_iban
  * @property string $payee_name
  * @property string $payee_address_city

@@ -128,6 +128,7 @@
                     <p><strong>Unique reference:</strong> {{ $beneficiary?->unique_reference ?? '—' }}</p>
                     <p><strong>Phone:</strong> {{ $beneficiary?->phone ?? '—' }}</p>
                     <p><strong>Email:</strong> {{ $beneficiary?->email ?? '—' }}</p>
+                    <p><strong>Beneficiary name:</strong> {{ $beneficiary?->name ?? '—' }}</p>
 
                     <hr>
 
@@ -142,11 +143,7 @@
 
                         <div class="mb-3">
                             <label for="beneficiary_name" class="form-label">Beneficiary name</label>
-                            <input type="text"
-                                   id="beneficiary_name"
-                                   name="beneficiary_name"
-                                   class="form-control @error('beneficiary_name') is-invalid @enderror"
-                                   value="{{ old('beneficiary_name', $beneficiary?->name) }}">
+                            <p> {{ $beneficiary?->name ?? '—' }}</p>
                             @error('beneficiary_name')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -263,7 +260,6 @@
         </div>
 
         {{-- RIGHT COLUMN: Magma + Approve --}}
-        {{-- RIGHT COLUMN: Magma + Approve --}}
         <div class="col-md-5">
             <div class="sticky-sidebar">
                 @if($magma)
@@ -281,7 +277,7 @@
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link" data-toggle="tab" href="#magma-payee" role="tab">
-                                        Payee
+                                        Beneficiary
                                     </a>
                                 </li>
                                 <li class="nav-item">
