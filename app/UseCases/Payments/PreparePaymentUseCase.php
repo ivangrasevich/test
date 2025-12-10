@@ -406,11 +406,15 @@ readonly class PreparePaymentUseCase
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
     ): BeneficiaryAccount {
-        $account = BeneficiaryAccount::query()
+        $query = BeneficiaryAccount::query()
             ->where('beneficiary_id', $beneficiary->id)
-            ->where('iban', $ctx->iban)
-            ->where('currency', $ctx->currency)
-            ->first();
+            ->where('currency', $ctx->currency);
+        if (!empty($ctx->iban)) {
+            $query->where('iban', $ctx->iban);
+        } else {
+            $query->where('account_number', $ctx->accountNumber);
+        }
+        $account = $query->first();
 
         if ($account !== null) {
             return $this->syncExistingAccountIfNeeded($beneficiary, $account, $ctx);
@@ -523,9 +527,16 @@ readonly class PreparePaymentUseCase
         $response = $this->ibanq->listBeneficiaryAccounts($beneficiaryId);
 
         foreach ($response->data ?? [] as $item) {
-            if (($item->iban ?? null) === $ctx->iban &&
-                ($item->currency ?? null) === $ctx->currency) {
-                return $item;
+            $sameCurrency = ($item->currency ?? null) === $ctx->currency;
+
+            if (!empty($ctx->iban)) {
+                if ($sameCurrency && ($item->iban ?? null) === $ctx->iban) {
+                    return $item;
+                }
+            } elseif (!empty($ctx->accountNumber)) {
+                if ($sameCurrency && ($item->accountNumber ?? null) === $ctx->accountNumber) {
+                    return $item;
+                }
             }
         }
 

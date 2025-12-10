@@ -24,7 +24,7 @@ final class PreparedPaymentContext extends Data
         public ?string $payeePhone,
 
         // Банковские реквизиты получателя
-        public string $iban,
+        public ?string $iban,
         public ?string $swiftBic,
         public ?string $bankCountry,
 
@@ -41,7 +41,7 @@ final class PreparedPaymentContext extends Data
         // Адрес получателя
         public PreparedPayeeAddress $address,
 
-        // 🔽 Доп. данные для BeneficiaryAccount (из payee)
+        // Доп. данные для BeneficiaryAccount (из payee)
         public ?string $accountNumber = null,
         public ?string $bankName = null,
     ) {

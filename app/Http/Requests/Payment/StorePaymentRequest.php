@@ -50,8 +50,9 @@ class StorePaymentRequest extends FormRequest
 
             'data.payee' => ['required', 'array'],
             'data.payee.inn' => ['nullable', 'string', 'max:32'],
-            'data.payee.iban' => ['required', 'string', 'max:34'],
-            'data.payee.name' => ['required', 'string', 'max:255'],
+            'data.payee.iban' => ['nullable', 'string', 'max:34', 'required_without:data.payee.account_number', ],
+            'data.payee.account_number' => ['nullable', 'string', 'max:255', 'required_without:data.payee.iban'],
+            'data.payee.name' => ['required', 'string', 'max:255', ],
 
             'data.payee.address' => ['required', 'array'],
             'data.payee.address.city' => ['required', 'string', 'max:128'],
@@ -69,7 +70,6 @@ class StorePaymentRequest extends FormRequest
             'data.payee.bank_country' => ['nullable', 'string', 'max:10'],
             'data.payee.profile_type' => ['required', 'string', 'max:64'],
             'data.payee.account_holder' => ['required', 'string', 'max:255'],
-            'data.payee.account_number' => ['nullable', 'string', 'max:255'],
             'data.payee.beneficiary_id' => ['required', 'string', 'max:90'],
             'data.payee.account_holder_2' => ['nullable', 'string', 'max:255'],
             'data.payee.business_profile_id' => ['nullable', 'string', 'max:90'],

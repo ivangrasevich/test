@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $external_beneficiary_account_id
  * @property string|null $external_beneficiary_id
  *
- * @property string $payer_iban
+ * @property string|null $payer_iban
  * @property string $payer_name
  * @property string|null $payer_bank_name
  * @property string|null $payer_sort_code
@@ -43,7 +43,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $payer_address_line2
  *
  * @property string|null $payee_inn
- * @property string $payee_iban
+ * @property string|null $payee_iban
  * @property string $payee_name
  * @property string $payee_address_city
  * @property string $payee_address_country

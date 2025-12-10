@@ -30,7 +30,7 @@ return new class extends Migration
             $table->string('external_beneficiary_id', 90)->nullable();         // data.beneficiary_id
 
             // --- Денормализованные данные по PAYER ---
-            $table->string('payer_iban', 34);                 // payer.iban
+            $table->string('payer_iban', 34)->nullable();                 // payer.iban
             $table->string('payer_name', 255);                // payer.name
             $table->string('payer_bank_name', 255)->nullable();   // payer.bank_name
             $table->string('payer_sort_code', 64)->nullable();    // payer.sort_code
