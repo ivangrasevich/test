@@ -25,36 +25,24 @@ return new class extends Migration
             $table->unsignedBigInteger('approved_by_id')->nullable();
             $table->timestamp('approved_at')->nullable();
 
-            // Внешние идентификаторы IFX
-            $table->string('ifx_payment_id', 64)
+            // Внешние идентификаторы
+            $table->string('external_payment_id', 64)
                 ->nullable()
-                ->unique(); // IFX payment id
-
-            $table->string('ifx_batch_id', 64)
-                ->nullable()
-                ->index();  // IFX batchId из реквеста/респонса
+                ->unique(); // payment id
 
             $table->bigInteger('amount');
             $table->string('currency', 32);
             $table->string('type', 32)->index();
 
             $table->string('full_reference', 255)->nullable();
-
-            // IFX: sendOn, arriveBy
-            $table->date('send_on')->nullable();
-            $table->date('arrive_by')->nullable();
             $table->string('purpose_code', 128)->nullable();
-
-            // IFX: paymentMethod (в реквесте)
-            $table->string('payment_method', 64)->nullable(); // FPS и т.п.
             $table->timestamps();
 
             // Индексы
             $table->index('beneficiary_account_id', 'idx_payments_beneficiary_account_id');
             $table->index('status', 'idx_payments_status');
             $table->index('ifx_status', 'idx_payments_ifx_status');
-            $table->index('send_on', 'idx_payments_send_on');
-            $table->index('arrive_by', 'idx_payments_arrive_by');
+            $table->index('created_at', 'idx_payments_created_at');
             $table->index('approved_by_id', 'idx_payments_approved_by_id');
 
             // Внешние ключи

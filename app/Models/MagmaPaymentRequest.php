@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $payer_address_city
  * @property string $payer_address_country
  * @property string $payer_address_post_code
+ * @property string $payer_address_street
  * @property string $payer_address_line1
  * @property string|null $payer_address_line2
  *
@@ -120,6 +121,7 @@ class MagmaPaymentRequest extends Model
         'payer_address_city',
         'payer_address_country',
         'payer_address_post_code',
+        'payer_address_street',
         'payer_address_line1',
         'payer_address_line2',
 

@@ -14,6 +14,7 @@ use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
+use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountListResponse;
 
@@ -227,6 +228,17 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
     }
 
     /**
+     * POST /v2/third-party-payments (Create a third party payment).
+     */
+    public function createThirdPartyPayment(CreateThirdPartyPaymentRequestDTO $dto): string
+    {
+        $response = $this->baseRequest()->post('/v2/third-party-payments', $dto->toArray());
+        $this->handleResponseErrors($response);
+
+        return (string) $response->json('id');
+    }
+
+    /**
      * GET /payments (listPayments).
      */
     public function listPayments(array $filters = []): array
@@ -254,7 +266,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     private function handleResponseErrors(Response $response): void
     {
-        $prefix = 'Ошибка на стороне ibanq: ';
+        $prefix = 'Errors from ibanq: ';
 
         if ($response->serverError()) {
             throw new BusinessException($prefix . $response->body());

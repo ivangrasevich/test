@@ -47,12 +47,13 @@ final class PaymentController extends Controller
             'status' => $statusFilter,
             'beneficiary_name' => $request->get('beneficiary_name'),
             'iban' => $request->get('iban'),
+            'account_number' => $request->get('account_number'),
         ];
 
         $payments = Payment::query()
             ->with([
                 'beneficiaryAccount' => static function ($q) {
-                    $q->select('id', 'beneficiary_id', 'iban');
+                    $q->select('id', 'beneficiary_id', 'iban', 'account_number');
                 },
                 'beneficiaryAccount.beneficiary' => static function ($q) {
                     $q->select('id', 'name', 'provider');
@@ -60,7 +61,7 @@ final class PaymentController extends Controller
             ])
             ->whereIn('status', $groupStatusValues)
             ->filterRequest($filters)
-            ->orderByDesc('status')
+            ->orderByDesc('created_at')
             ->simplePaginate(50)
             ->appends($request->query());
 
@@ -148,40 +149,59 @@ final class PaymentController extends Controller
         return redirect()->route('admin.payments.edit', $payment);
     }
 
-    public function approve(
-        Payment $payment,
-        ApprovePaymentUseCase $useCase
-    ): RedirectResponse
+    public function bulkApprove(Request $request, ApprovePaymentUseCase $useCase): RedirectResponse
     {
-        try {
-            $useCase->execute($payment->id, (int) Auth::id());
+        $ids = (array) $request->input('payment_ids', []);
 
-            $this->notify()->addSuccess('Payment has been created on IFX');
-        } catch (Throwable $e) {
-            report($e);
-
-            $this->notify()->addError(
-                'Something went wrong: ' . $e->getMessage()
-            );
+        if (empty($ids)) {
+            return redirect()
+                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                ->with('error', 'Select at least one payment.');
         }
 
-        return redirect()->route('admin.payments.index', $payment);
+        $userId = (int) Auth::id();
+
+        $payments = Payment::query()
+            ->whereIn('id', $ids)
+            ->get(['id', 'status']);
+
+        foreach ($payments as $payment) {
+            /** @var Payment $payment */
+            if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
+                continue;
+            }
+
+            try {
+                $useCase->execute($payment->id, $userId);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return redirect()
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
     }
 
-    public function cancel(Payment $payment): RedirectResponse
+    public function bulkCancel(Request $request): RedirectResponse
     {
-        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            $this->notify()->addError('Payment can only be cancelled in ON_REVIEW status.');
+        $ids = (array) $request->input('payment_ids', []);
 
+        if (empty($ids)) {
             return redirect()
-                ->route('admin.' . $this->module . '.index', $payment);
+                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                ->with('error', 'Select at least one payment.');
         }
 
-        $payment->status = PaymentStatusEnum::CANCELLED->value;
-        $payment->save();
+        $affected = Payment::query()
+            ->whereIn('id', $ids)
+            ->where('status', PaymentStatusEnum::ON_REVIEW->value)
+            ->update([
+                'status' => PaymentStatusEnum::CANCELLED->value,
+                'updated_at' => now(),
+            ]);
 
-        $this->notify()->addSuccess('Payment has been cancelled.');
-
-        return redirect()->route('admin.' . $this->module . '.index', $payment);
+        return redirect()
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+            ->with('success', "Cancelled: {$affected}");
     }
 }

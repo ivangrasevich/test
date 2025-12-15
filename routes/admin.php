@@ -32,8 +32,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             Route::put('{payment}/beneficiary-account', [PaymentController::class, 'updateBeneficiaryAccount'])
                 ->name('beneficiary_account.update');
 
-            Route::post('{payment}/approve', [PaymentController::class, 'approve'])->name('approve');
-            Route::post('{payment}/cancel', [PaymentController::class, 'cancel'])->name('cancel');
+            Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove');
+            Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel');
         });
     });
 

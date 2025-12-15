@@ -30,14 +30,10 @@ return new class extends Migration
             $table->string('last_name', 150)->nullable();
 
             // IFX corporate (и общее отображаемое имя)
-            $table->string('company_name', 150)->nullable();
             $table->string('name', 150);
 
             // Контактные данные / идемпотентность IFX
             $table->string('unique_reference', 128)->nullable()->unique();
-            $table->string('phone', 64)->nullable();
-            $table->string('email', 255)->nullable();
-
             // Статус синхронизации с внешней системой (IFX)
             $table->string('status', 64)->default('local_only');
 
@@ -47,7 +43,7 @@ return new class extends Migration
             $table->index('provider', 'idx_beneficiaries_provider');
 
             $table->index(
-                ['beneficiary_type', 'first_names', 'last_name', 'company_name'],
+                ['beneficiary_type', 'first_names', 'last_name'],
                 'idx_beneficiaries_name_search'
             );
         });

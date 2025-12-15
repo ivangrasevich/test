@@ -22,13 +22,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $provider
  * @property string|null $first_names
  * @property string|null $last_name
- * @property string|null $company_name
  * @property string $name
  *
  * @property string|null $unique_reference
- * @property string|null $phone
- * @property string|null $email
- *
  * @property string $status
  *
  * @property Carbon|null $created_at
@@ -50,13 +46,10 @@ class Beneficiary extends Model
         'beneficiary_type',
         'first_names',
         'last_name',
-        'company_name',
         'name',
         'provider',
 
         'unique_reference',
-        'phone',
-        'email',
 
         'status',
     ];

@@ -37,14 +37,14 @@ class StorePaymentRequest extends FormRequest
             'data.payer.swift_code' => ['nullable', 'string', 'max:64'],
             'data.payer.bank_country' => ['required', 'string', 'max:10'],
             'data.payer.profile_type' => ['required', 'string', 'max:64'],
-            'data.payer.business_profile_id' => ['required', 'string', 'max:90'],
+            'data.payer.business_profile_id' => ['required', 'string', 'max:34'],
             'data.payer.registration_number' => ['nullable', 'string', 'max:128'],
             'data.payer.country_of_incorporation' => ['nullable', 'string', 'max:10'],
 
             'data.payer.address' => ['required', 'array'],
-            'data.payer.address.city' => ['required', 'string', 'max:128'],
-            'data.payer.address.country' => ['required', 'string', 'max:10'],
-            'data.payer.address.post_code' => ['nullable', 'string', 'max:64'],
+            'data.payer.address.city' => ['required', 'string', 'max:25'],
+            'data.payer.address.country' => ['required', 'string', 'max:2'],
+            'data.payer.address.post_code' => ['nullable', 'string', 'max:10'],
             'data.payer.address.address_line1' => ['nullable', 'string', 'max:255'],
             'data.payer.address.address_line2' => ['nullable', 'string', 'max:255'],
 

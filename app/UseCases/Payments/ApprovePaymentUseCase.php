@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 use Throwable;
 use RuntimeException;
 use App\Models\Payment;
@@ -38,11 +39,7 @@ class ApprovePaymentUseCase
             throw new RuntimeException('Payment not found.');
         }
 
-        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            throw new RuntimeException('Payment is not in ON_REVIEW status.');
-        }
-
-        if (!empty($payment->ifx_payment_id)) {
+        if (!empty($payment->external_payment_id)) {
             throw new RuntimeException('Payment already exists in IFX.');
         }
 
@@ -98,25 +95,27 @@ class ApprovePaymentUseCase
 
             $amountForIfx = $payment->amount / 100;
 
-            $dto = new CreatePaymentRequestDTO(
+            $dto = new CreateThirdPartyPaymentRequestDTO(
                 beneficiaryAccountId: $account->ifx_account_id,
                 amount: $amountForIfx,
                 currency: $payment->currency,
                 reference: $payment->full_reference,
-                batchId: $payment->ifx_batch_id,
-                sendOn: $payment->send_on?->toDateString(),
-                arriveBy: $payment->arrive_by?->toDateString(),
-                paymentMethod: $payment->payment_method,
+                ultimateDebtorName: $magma->payer_name,
+                ultimateDebtorStreetName: $magma->payer_address_line1,
+                ultimateDebtorCity: $magma->payer_address_city,
+                ultimateDebtorCountry: $magma->payer_address_country,
+                ultimateDebtorPostCode: $magma->payer_address_post_code,
+                ultimateDebtorIdentificationNumber: $magma->payer_business_profile_id,
                 purposeOfPayment: $purposeDto,
             );
 
-            $ifxPaymentId = $this->ibanq->createPayment($dto);
+            $ifxPaymentId = $this->ibanq->createThirdPartyPayment($dto);
 
             if (empty($ifxPaymentId)) {
                 throw new RuntimeException('Empty IFX payment id returned.');
             }
 
-            $payment->ifx_payment_id = $ifxPaymentId;
+            $payment->external_payment_id = $ifxPaymentId;
             $payment->status = PaymentStatusEnum::CREATED_ON_IFX->value;
             $payment->save();
 

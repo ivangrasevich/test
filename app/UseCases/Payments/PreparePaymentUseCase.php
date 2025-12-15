@@ -48,8 +48,8 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        // Если уже есть ifx_payment_id — считаем, что платёж уже создан
-        if (!empty($payment->ifx_payment_id)) {
+        // Если уже есть external_payment_id — считаем, что платёж уже создан
+        if (!empty($payment->external_payment_id)) {
             return;
         }
 
@@ -146,15 +146,12 @@ readonly class PreparePaymentUseCase
             payeeLastName: $lastName,
             payeeCountry: $magma->payee_address_country,
             payeeRegistrationNumber: $magma->payee_registration_number ?? null,
-            payeeEmail: null,
-            payeePhone: null,
             iban: $magma->payee_iban,
             swiftBic: $magma->payee_swift_code,
             bankCountry: $magma->payee_bank_country,
             currency: $payment->currency,
             amountMinor: $payment->amount,
             full_reference: substr($magma->full_reference, 0, 35),
-            sendOn: $payment->send_on?->toDateString(),
             uniqueReference: $magma->unique_reference,
             accountHolder: $magma->payee_account_holder,
             address: $address,
@@ -249,8 +246,6 @@ readonly class PreparePaymentUseCase
             $beneficiary->last_name = $ctx->payeeLastName;
             $beneficiary->name = (string) $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
-            $beneficiary->email = $ctx->payeeEmail;
-            $beneficiary->phone = $ctx->payeePhone;
             $beneficiary->ifx_beneficiary_id = $remote['id'];
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
@@ -324,8 +319,6 @@ readonly class PreparePaymentUseCase
         $beneficiary->last_name = $ctx->payeeLastName;
         $beneficiary->name = (string) $ctx->payeeName;
         $beneficiary->unique_reference = $ctx->uniqueReference;
-        $beneficiary->email = $ctx->payeeEmail;
-        $beneficiary->phone = $ctx->payeePhone;
         $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
         $beneficiary->save();
 

@@ -31,7 +31,7 @@ class SyncIfxPaymentStatusesCommand extends Command
     {
         $this->info('Starting IFX payment status sync...');
         Payment::query()
-            ->whereNotNull('ifx_payment_id')
+            ->whereNotNull('external_payment_id')
             ->where('status', PaymentStatusEnum::CREATED_ON_IFX->value)
             ->orderBy('id')
             ->chunkById(50, function ($payments): void {

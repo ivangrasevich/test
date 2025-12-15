@@ -17,19 +17,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int $magma_payment_request_id
  * @property int|null $beneficiary_account_id
  *
- * @property string|null $ifx_payment_id
- * @property string|null $ifx_batch_id
+ * @property string|null $external_payment_id
  *
  * @property int $amount
  * @property string $currency
  * @property string $type
  *
  * @property string $full_reference
- *
- * @property Carbon|null $send_on
- * @property Carbon|null $arrive_by
- *
- * @property string|null $payment_method
  *
  * @property string|null $purpose_code
  * @property string|null $invoice_number
@@ -61,19 +55,13 @@ class Payment extends Model
         'magma_payment_request_id',
         'beneficiary_account_id',
 
-        'ifx_payment_id',
-        'ifx_batch_id',
+        'external_payment_id',
 
         'amount',
         'currency',
         'type',
 
         'full_reference',
-
-        'send_on',
-        'arrive_by',
-
-        'payment_method',
 
         'purpose_code',
         'invoice_number',
@@ -87,8 +75,6 @@ class Payment extends Model
     ];
 
     protected $casts = [
-        'send_on' => 'date',
-        'arrive_by' => 'date',
         'invoice_date' => 'date',
         'approved_at' => 'datetime',
     ];
@@ -108,23 +94,26 @@ class Payment extends Model
         if (!empty($filters['beneficiary_name'])) {
             $beneficiaryName = trim((string) $filters['beneficiary_name']);
 
-            $query->whereHas(
-                'beneficiaryAccount.beneficiary',
-                static function (Builder $q) use ($beneficiaryName): void {
-                    $q->where('name', $beneficiaryName);
-                }
-            );
+            $query->whereHas('beneficiaryAccount.beneficiary', static function (Builder $q) use ($beneficiaryName): void {
+                // лучше "как люди ищут" (частичное совпадение), вместо строгого =
+                $q->where('name', 'like', '%' . addcslashes($beneficiaryName, '%_') . '%');
+            });
         }
 
         if (!empty($filters['iban'])) {
             $iban = trim((string) $filters['iban']);
 
-            $query->whereHas(
-                'beneficiaryAccount',
-                static function (Builder $q) use ($iban): void {
-                    $q->where('iban', $iban);
-                }
-            );
+            $query->whereHas('beneficiaryAccount', static function (Builder $q) use ($iban): void {
+                $q->where('iban', $iban);
+            });
+        }
+
+        if (!empty($filters['account_number'])) {
+            $acc = trim((string) $filters['account_number']);
+
+            $query->whereHas('beneficiaryAccount', static function (Builder $q) use ($acc): void {
+                $q->where('account_number', $acc);
+            });
         }
 
         return $query;

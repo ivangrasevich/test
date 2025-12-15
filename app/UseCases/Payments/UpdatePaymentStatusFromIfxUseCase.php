@@ -21,8 +21,8 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
      */
     public function execute(Payment $payment): void
     {
-        if (empty($payment->ifx_payment_id)) {
-            Log::warning('UpdatePaymentStatusFromIfxUseCase called without ifx_payment_id', [
+        if (empty($payment->external_payment_id)) {
+            Log::warning('UpdatePaymentStatusFromIfxUseCase called without external_payment_id', [
                 'payment_id' => $payment->id,
             ]);
 
@@ -30,11 +30,11 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
         }
 
         try {
-            $ibanqPayment = $this->ibanq->viewPayment($payment->ifx_payment_id);
+            $ibanqPayment = $this->ibanq->viewPayment($payment->external_payment_id);
         } catch (\Throwable $e) {
             Log::error('Failed to fetch payment status from IFX', [
                 'payment_id'      => $payment->id,
-                'ifx_payment_id'  => $payment->ifx_payment_id,
+                'external_payment_id'  => $payment->external_payment_id,
                 'exception_class' => $e::class,
                 'message'         => $e->getMessage(),
             ]);
@@ -54,13 +54,6 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
         $payment->ifx_status = $ifxStatus;
         $payment->status = $localStatus;
         $payment->save();
-
-        Log::info('Payment status updated from IFX', [
-            'payment_id'     => $payment->id,
-            'ifx_payment_id' => $payment->ifx_payment_id,
-            'ifx_status'     => $ifxStatus,
-            'local_status'   => $localStatus,
-        ]);
     }
 
     /**

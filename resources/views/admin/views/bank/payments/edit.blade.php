@@ -51,14 +51,7 @@
                         {{ number_format($payment->amount / 100, 2, '.', ' ') }} {{ $payment->currency }}
                     </p>
 
-                    <p><strong>Send on:</strong> {{ $payment->send_on?->format('Y-m-d') ?? '—' }}</p>
-                    <p><strong>Arrive by:</strong> {{ $payment->arrive_by?->format('Y-m-d') ?? '—' }}</p>
-
-                    <p><strong>Payment method:</strong> {{ $payment->payment_method ?? '—' }}</p>
-
-                    <p><strong>Magma Payment Request ID:</strong> {{ $payment->magma_payment_request_id }}</p>
-                    <p><strong>IFX Payment ID:</strong> {{ $payment->ifx_payment_id ?? '—' }}</p>
-                    <p><strong>IFX Batch ID:</strong> {{ $payment->ifx_batch_id ?? '—' }}</p>
+                    <p><strong>IFX Payment ID:</strong> {{ $payment->external_payment_id ?? '—' }}</p>
 
                     @if($payment->approvedBy || $payment->approved_at)
                         <hr>
@@ -105,7 +98,7 @@
                             class="btn btn-primary"
                             data-loading-text="Updating..."
                         >
-                            Update reference &amp; FX code
+                            Update
                         </button>
                     </form>
                 </div>
@@ -121,14 +114,11 @@
                     <p><strong>Provider:</strong> {{ $beneficiary?->provider ?? '—' }}</p>
                     <p><strong>Type:</strong> {{ $beneficiary?->beneficiary_type ?? '—' }}</p>
 
-                    <p><strong>Company name:</strong> {{ $beneficiary?->company_name ?? '—' }}</p>
+                    <p><strong>Beneficiary name:</strong> {{ $beneficiary?->name ?? '—' }}</p>
                     <p><strong>First names:</strong> {{ $beneficiary?->first_names ?? '—' }}</p>
                     <p><strong>Last name:</strong> {{ $beneficiary?->last_name ?? '—' }}</p>
 
                     <p><strong>Unique reference:</strong> {{ $beneficiary?->unique_reference ?? '—' }}</p>
-                    <p><strong>Phone:</strong> {{ $beneficiary?->phone ?? '—' }}</p>
-                    <p><strong>Email:</strong> {{ $beneficiary?->email ?? '—' }}</p>
-                    <p><strong>Beneficiary name:</strong> {{ $beneficiary?->name ?? '—' }}</p>
 
                     <hr>
 
@@ -331,14 +321,6 @@
                                     <p><strong>SWIFT code:</strong> {{ $magma->payee_swift_code ?? '—' }}</p>
                                     <p><strong>Profile type:</strong> {{ $magma->payee_profile_type ?? '—' }}</p>
 
-                                    <hr>
-                                    <p><strong>Code VO:</strong> {{ $magma->payee_code_vo ?? '—' }}</p>
-                                    <p><strong>Business profile
-                                            ID:</strong> {{ $magma->payee_business_profile_id ?? '—' }}</p>
-                                    <p><strong>Registration
-                                            number:</strong> {{ $magma->payee_registration_number ?? '—' }}</p>
-
-                                    <hr>
                                     <p><strong>Address country:</strong> {{ $magma->payee_address_country ?? '—' }}</p>
                                     <p><strong>Address city:</strong> {{ $magma->payee_address_city ?? '—' }}</p>
                                     <p><strong>Post code:</strong> {{ $magma->payee_address_post_code ?? '—' }}</p>
@@ -414,6 +396,8 @@
                             </div>
                         </div>
                     </div>
+                    @include('admin.views.bank.payments.partials._errors', ['magma' => $magma])
+
                 @else
                     <div class="sticky-sidebar">
                         <div class="alert alert-warning">
@@ -422,7 +406,8 @@
                     </div>
                 @endif
 
-                <div class="card">
+
+                    <div class="card">
                     <div class="card-header">
                         Approve payment
                     </div>
@@ -437,17 +422,12 @@
                         </div>
 
                         @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                            <form
-                                action="{{ route('admin.payments.approve', $payment) }}"
-                                method="POST"
-                                data-loading-form
-                            >
+                            <form action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
                                 @csrf
-                                <button
-                                    type="submit"
-                                    class="btn btn-success"
-                                    data-loading-text="Approving..."
-                                >
+                                <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
+                                <input type="hidden" name="redirect_back" value="1">
+
+                                <button type="submit" class="btn btn-success" data-loading-text="Approving...">
                                     Approve
                                 </button>
                             </form>

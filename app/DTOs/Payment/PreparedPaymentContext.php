@@ -20,8 +20,6 @@ final class PreparedPaymentContext extends Data
         public ?string $payeeLastName,
         public string $payeeCountry,
         public ?string $payeeRegistrationNumber,
-        public ?string $payeeEmail,
-        public ?string $payeePhone,
 
         // Банковские реквизиты получателя
         public ?string $iban,
@@ -32,7 +30,6 @@ final class PreparedPaymentContext extends Data
         public string $currency,
         public int $amountMinor,
         public string $full_reference,
-        public ?string $sendOn,
 
         // Идемпотентность / связка с бенефициаром
         public string $uniqueReference,

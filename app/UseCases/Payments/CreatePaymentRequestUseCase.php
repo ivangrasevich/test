@@ -36,9 +36,7 @@ class CreatePaymentRequestUseCase
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
-
             $payment->type = 'payout';
-
             $payment->full_reference = $dto->full_reference;
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
