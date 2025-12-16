@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
-use RuntimeException;
 use App\Models\Payment;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\DB;
@@ -14,10 +13,6 @@ class UpdateBeneficiaryAccountDataUseCase
 {
     public function execute(Payment $payment, UpdateBeneficiaryAccountDataDTO $dto): void
     {
-        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            throw new RuntimeException('Payment is not on ON_REVIEW status.');
-        }
-
         $originalStatus = $payment->status;
 
         DB::transaction(function () use ($payment, $dto, $originalStatus): void {
@@ -26,7 +21,6 @@ class UpdateBeneficiaryAccountDataUseCase
             $payment->save();
 
             $payment->full_reference = $dto->full_reference;
-            $payment->purpose_code = $dto->purpose_code;
             $payment->save();
 
             // Возвращаем исходный статус

@@ -24,13 +24,6 @@ final class UpdateBeneficiaryAccountRequest extends FormRequest
                 'max:170',
                 'regex:' . $latinTextRegex,
             ],
-
-            'purpose_code' => [
-                'nullable',
-                'string',
-                'max:10',
-                'regex:/^[A-Z0-9]+$/',
-            ],
         ];
     }
 }

@@ -169,8 +169,12 @@ class CreatePaymentRequestUseCase
 
         // if too long: remove comma-separated parts from the end
         while (mb_strlen($street) > 33 && str_contains($street, ',')) {
-            $street = trim(substr($street, 0, strrpos($street, ',')));
-            $street = preg_replace('/\s+/u', ' ', trim($street)) ?? trim($street);
+            $pos = mb_strrpos($street, ',');
+            if (!$pos) {
+                break;
+            }
+            $street = trim(mb_substr($street, 0, $pos));
+            $street = preg_replace('/\s+/u', ' ', $street) ?? $street;
         }
 
         // last resort

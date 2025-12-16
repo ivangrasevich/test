@@ -94,25 +94,17 @@ final class PaymentController extends Controller
     ): RedirectResponse
     {
         if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            $this->notify()->addError('Allowed to change only on on_review status.');
-
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withInput();
+                ->withErrors(['general' => 'Allowed to change only on on_review status.']);
         }
 
         try {
             $useCase->execute($payment, UpdateBeneficiaryDataDTO::from($request->validated()));
-
-            $this->notify()->addSuccess('Beneficiary data updated and synced with IFX.');
         } catch (Throwable $e) {
-            report($e);
-
-            $this->notify()->addError('Failed to update beneficiary data.');
-
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withInput();
+                ->withErrors(['general' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.payments.edit', $payment);
@@ -129,21 +121,17 @@ final class PaymentController extends Controller
 
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withInput();
+                ->withErrors(['general' => 'Allowed to change only on on_review status.']);
         }
 
         try {
             $useCase->execute($payment, UpdateBeneficiaryAccountDataDTO::from($request->validated()));
-
-            $this->notify()->addSuccess('Beneficiary account updated and synced with IFX.');
         } catch (Throwable $e) {
             report($e);
 
-            $this->notify()->addError('Failed to update beneficiary account.');
-
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withInput();
+                ->withErrors(['general' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.payments.edit', $payment);
@@ -156,7 +144,8 @@ final class PaymentController extends Controller
         if (empty($ids)) {
             return redirect()
                 ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
-                ->with('error', 'Select at least one payment.');
+                ->withErrors(['general' => 'Select at least one payment.']);
+
         }
 
         $userId = (int) Auth::id();
@@ -174,7 +163,9 @@ final class PaymentController extends Controller
             try {
                 $useCase->execute($payment->id, $userId);
             } catch (Throwable $e) {
-                report($e);
+                return redirect()
+                    ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                    ->withErrors(['general' => $e->getMessage()]);
             }
         }
 
@@ -189,7 +180,7 @@ final class PaymentController extends Controller
         if (empty($ids)) {
             return redirect()
                 ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
-                ->with('error', 'Select at least one payment.');
+                ->withErrors(['general' => 'Select at least one payment.']);
         }
 
         $affected = Payment::query()

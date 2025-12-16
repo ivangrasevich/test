@@ -1,10 +1,13 @@
 @php
-    use App\Enums\PaymentStatusEnum;
-    /** @var \App\Models\Payment $payment */
+    use App\Enums\PaymentStatusEnum;use App\Models\Payment;
+
+    /** @var Payment $payment */
     $magma              = $payment->magmaPaymentRequest;
     $beneficiaryAccount = $payment->beneficiaryAccount;
     $beneficiary        = $beneficiaryAccount?->beneficiary;
     $beneficiaryAddress = $beneficiary?->addresses->first();
+
+    $amountForBank = number_format($payment->amount / 100, 2, '.', ' ');
 @endphp
 
 @extends('admin.layouts.master')
@@ -21,6 +24,45 @@
                 position: static;
             }
         }
+
+        .kv td {
+            padding: .2rem 0;
+            vertical-align: top;
+        }
+
+        .kv td:first-child {
+            width: 38%;
+            color: #6c757d;
+        }
+
+        .bank-payload .k {
+            font-size: .90rem;
+            color: #6c757d;
+            margin-bottom: .2rem;
+        }
+
+        .bank-payload .v {
+            font-size: clamp(1.05rem, 1vw + 0.85rem, 1rem);
+            font-weight: 600;
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .bank-payload .item {
+            margin-bottom: 0.7rem;
+        }
+
+        .bank-payload .item:last-child {
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 576px) {
+            .bank-payload .v {
+                font-size: 1.05rem;
+            }
+        }
+
     </style>
 @endpush
 
@@ -37,80 +79,125 @@
         {{-- LEFT COLUMN --}}
         <div class="col-md-7">
 
-            {{-- Payment general info + inline form (full_reference + purpose_code) --}}
             <div class="card mb-4">
-                <div class="card-header">
-                    General information
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>General information</span>
                 </div>
+
                 <div class="card-body">
-                    <p><strong>Status:</strong> {{ $payment->status }}</p>
-                    <p><strong>STATUS (BANK):</strong> {{ $payment->ifx_status ?? '—' }}</p>
+                    @php
+                        $amountForIfx = number_format($payment->amount / 100, 2, '.', ' ');
 
-                    <p><strong>Type:</strong> {{ $payment->type }}</p>
-                    <p><strong>Amount:</strong>
-                        {{ number_format($payment->amount / 100, 2, '.', ' ') }} {{ $payment->currency }}
-                    </p>
+                        $ifxBeneficiaryAccountId = $beneficiaryAccount?->ifx_account_id ?? '—';
+                        $ifxCurrency  = $payment->currency ?? '—';
+                        $ifxReference = $payment->full_reference ?? '—';
 
-                    <p><strong>IFX Payment ID:</strong> {{ $payment->external_payment_id ?? '—' }}</p>
+                        $debtorName    = $magma?->payer_name ?? '—';
+                        $debtorInn     = $magma?->payer_business_profile_id ?? '—';
+                        $debtorStreet  = $magma?->payer_address_street ?? '—';
+                        $debtorCity    = $magma?->payer_address_city ?? '—';
+                        $debtorPost    = $magma?->payer_address_post_code ?? '—';
+                        $debtorCountry = $magma?->payer_address_country ?? '—';
+                    @endphp
+
+                    <div class="border rounded p-3 bank-payload">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="item">
+                                    <div class="k">BeneficiaryAccountId</div>
+                                    <div class="v">{{ $ifxBeneficiaryAccountId }}</div>
+                                </div>
+
+                                <div class="item">
+                                    <div class="k">Amount / Currency</div>
+                                    <div class="v">{{ $amountForIfx }} {{ $ifxCurrency }}</div>
+                                </div>
+
+                                <div class="item">
+                                    <div class="k">DebtorStreetName</div>
+                                    <div class="v">{{ $debtorStreet }}</div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="item">
+                                    <div class="k">DebtorName</div>
+                                    <div class="v">{{ $debtorName }}</div>
+                                </div>
+
+                                <div class="item">
+                                    <div class="k">DebtorIdentificationNumber</div>
+                                    <div class="v">{{ $debtorInn }}</div>
+                                </div>
+
+                                <div class="item">
+                                    <div class="k">DebtorCity / PostCode / Country</div>
+                                    <div class="v">
+                                        {{ $debtorCity }} <span class="mx-1">·</span> {{ $debtorPost }} <span
+                                            class="mx-1">·</span> {{ $debtorCountry }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-3">
+
+                    <div class="mt-4">
+                        <label class="form-label mb-2"><strong>Payment reference</strong></label>
+
+                        <form
+                            action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
+                            method="POST"
+                            data-loading-form
+                        >
+                            @csrf
+                            @method('PUT')
+
+                            <textarea
+                                name="full_reference"
+                                rows="2"
+                                class="form-control @error('full_reference') is-invalid @enderror"
+                            >{{ old('full_reference', $payment->full_reference) }}</textarea>
+
+                            @error('full_reference')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                            @enderror
+
+                            <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-muted">Payment status:</span>
+                                    <span style="font-size: 1.2rem;">
+                                        @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
+                                    </span>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary px-4" data-loading-text="Updating...">
+                                    Update
+                                </button>
+                            </div>
+                        </form>
+                    </div>
 
                     @if($payment->approvedBy || $payment->approved_at)
-                        <hr>
-                        <p><strong>Approved by:</strong> {{ $payment->approvedBy?->name ?? '—' }}</p>
-                        <p><strong>Approved at:</strong> {{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</p>
+                        <hr class="my-3">
+                        <div class="d-flex justify-content-between text-muted">
+                            <div>Approved by: <strong
+                                    class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
+                            <div>Approved at: <strong
+                                    class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
+                            </div>
+                        </div>
                     @endif
-
-                    <hr>
-
-                    {{-- Inline form: full_reference + purpose_code --}}
-                    <form
-                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
-                        method="POST"
-                        data-loading-form
-                    >
-                        @csrf
-                        @method('PUT')
-
-                        <div class="mb-3">
-                            <label for="full_reference" class="form-label">Payment reference</label>
-                            <textarea id="full_reference"
-                                      name="full_reference"
-                                      class="form-control @error('full_reference') is-invalid @enderror"
-                                      rows="2">{{ old('full_reference', $payment->full_reference) }}</textarea>
-                            @error('full_reference')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="purpose_code" class="form-label">Purpose code</label>
-                            <input type="text"
-                                   id="purpose_code"
-                                   name="purpose_code"
-                                   class="form-control @error('purpose_code') is-invalid @enderror"
-                                   value="{{ old('purpose_code', $payment->purpose_code) }}">
-                            @error('purpose_code')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <button
-                            type="submit"
-                            class="btn btn-primary"
-                            data-loading-text="Updating..."
-                        >
-                            Update
-                        </button>
-                    </form>
                 </div>
             </div>
 
-            {{-- Beneficiary info + inline form (name + address) --}}
+            {{-- Beneficiary info + inline form --}}
             <div class="card mb-4">
                 <div class="card-header">
                     Beneficiary
                 </div>
                 <div class="card-body">
-                    {{-- Readonly часть --}}
                     <p><strong>Provider:</strong> {{ $beneficiary?->provider ?? '—' }}</p>
                     <p><strong>Type:</strong> {{ $beneficiary?->beneficiary_type ?? '—' }}</p>
 
@@ -122,7 +209,6 @@
 
                     <hr>
 
-                    {{-- Inline form: имя + адрес --}}
                     <form
                         action="{{ route('admin.payments.beneficiary.update', $payment) }}"
                         method="POST"
@@ -133,15 +219,17 @@
 
                         <div class="mb-3">
                             <label for="beneficiary_name" class="form-label">Beneficiary name</label>
-                            <p> {{ $beneficiary?->name ?? '—' }}</p>
+                            <input type="text"
+                                   id="beneficiary_name"
+                                   name="beneficiary_name"
+                                   class="form-control @error('beneficiary_name') is-invalid @enderror"
+                                   value="{{ old('beneficiary_name', $beneficiary?->name) }}">
                             @error('beneficiary_name')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        @php
-                            $addr = $beneficiaryAddress;
-                        @endphp
+                        @php($addr = $beneficiaryAddress)
 
                         <div class="mb-3">
                             <label for="beneficiary_address_line1" class="form-label">Address line 1</label>
@@ -203,17 +291,14 @@
                             @enderror
                         </div>
 
-                        <button
-                            type="submit"
-                            class="btn btn-primary"
-                            data-loading-text="Syncing...">
+                        <button type="submit" class="btn btn-primary" data-loading-text="Syncing...">
                             Update beneficiary &amp; sync IFX
                         </button>
                     </form>
                 </div>
             </div>
 
-            {{-- Beneficiary account info (полностью readonly) --}}
+            {{-- Beneficiary account info (readonly) --}}
             <div class="card mb-4">
                 <div class="card-header">
                     Beneficiary account
@@ -236,7 +321,6 @@
                 </div>
             </div>
 
-            {{-- Общий блок ошибок (на случай, если Laravel вернул всё в один bag) --}}
             @if ($errors->any())
                 <div class="alert alert-danger">
                     <ul class="mb-0">
@@ -397,7 +481,6 @@
                         </div>
                     </div>
                     @include('admin.views.bank.payments.partials._errors', ['magma' => $magma])
-
                 @else
                     <div class="sticky-sidebar">
                         <div class="alert alert-warning">
@@ -406,8 +489,7 @@
                     </div>
                 @endif
 
-
-                    <div class="card">
+                <div class="card">
                     <div class="card-header">
                         Approve payment
                     </div>
@@ -443,6 +525,5 @@
                 </div>
             </div>
         </div>
-
     </div>
 @endsection

@@ -35,7 +35,6 @@ return new class extends Migration
             $table->string('type', 32)->index();
 
             $table->string('full_reference', 255)->nullable();
-            $table->string('purpose_code', 128)->nullable();
             $table->timestamps();
 
             // Индексы

@@ -6,7 +6,6 @@
     $currentGroup = $group ?? 'review';
 @endphp
 
-
 @extends('admin.layouts.master')
 
 @push('css')

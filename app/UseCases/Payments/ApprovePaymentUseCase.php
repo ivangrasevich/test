@@ -11,7 +11,6 @@ use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 
 class ApprovePaymentUseCase
@@ -79,19 +78,6 @@ class ApprovePaymentUseCase
         $payment->save();
 
         try {
-            $purposeDto = null;
-            if (
-                $payment->purpose_code !== null ||
-                $payment->invoice_number !== null ||
-                $payment->invoice_date !== null
-            ) {
-                $purposeDto = new PurposeOfPaymentDTO(
-                    purposeCode: $payment->purpose_code,
-                    invoiceNumber: $payment->invoice_number,
-                    invoiceDate: $payment->invoice_date?->toDateString(),
-                );
-            }
-
             $amountForIfx = $payment->amount / 100;
 
             $dto = new CreateThirdPartyPaymentRequestDTO(
@@ -105,7 +91,6 @@ class ApprovePaymentUseCase
                 ultimateDebtorCountry: $magma->payer_address_country,
                 ultimateDebtorPostCode: $magma->payer_address_post_code,
                 ultimateDebtorIdentificationNumber: $magma->payer_business_profile_id,
-                purposeOfPayment: $purposeDto,
             );
 
             $ifxPaymentId = $this->ibanq->createThirdPartyPayment($dto);

@@ -25,10 +25,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property string $full_reference
  *
- * @property string|null $purpose_code
- * @property string|null $invoice_number
- * @property Carbon|null $invoice_date
- *
  * @property string $status
  * @property string|null $ifx_status
  *
@@ -62,10 +58,6 @@ class Payment extends Model
         'type',
 
         'full_reference',
-
-        'purpose_code',
-        'invoice_number',
-        'invoice_date',
 
         'status',
         'ifx_status',

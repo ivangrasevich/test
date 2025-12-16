@@ -13,6 +13,5 @@ final class CreatePaymentRequestDTO extends Data
         public float $amount,
         public string $currency,
         public string $reference,
-        public ?PurposeOfPaymentDTO $purposeOfPayment = null,
     ) {}
 }
