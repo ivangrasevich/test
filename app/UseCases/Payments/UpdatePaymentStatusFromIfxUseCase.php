@@ -32,16 +32,11 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
         try {
             $ibanqPayment = $this->ibanq->viewPayment($payment->external_payment_id);
         } catch (\Throwable $e) {
-            Log::error('Failed to fetch payment status from IFX', [
-                'payment_id'      => $payment->id,
-                'external_payment_id'  => $payment->external_payment_id,
-                'exception_class' => $e::class,
-                'message'         => $e->getMessage(),
-            ]);
+            report($e->getMessage());
 
             return;
         }
-
+        $payment->loadMissing('magmaPaymentRequest');
         $ifxStatus = $ibanqPayment->status;
 
         $localStatus = $this->mapIfxStatusToLocal($ifxStatus, $payment->status);
@@ -54,6 +49,9 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
         $payment->ifx_status = $ifxStatus;
         $payment->status = $localStatus;
         $payment->save();
+
+        $payment->magmaPaymentRequest->status = $localStatus;
+        $payment->magmaPaymentRequest->save();
     }
 
     /**
@@ -66,8 +64,8 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
 
         return match ($ifxStatus) {
             'completed', 'executed', 'approved' => PaymentStatusEnum::COMPLETED->value,
-            'failed', 'rejected', 'cancelled'  => PaymentStatusEnum::FAILED->value,
-            default                            => $currentLocalStatus,
+            'failed', 'rejected', 'cancelled' => PaymentStatusEnum::FAILED->value,
+            default => $currentLocalStatus,
         };
     }
 }

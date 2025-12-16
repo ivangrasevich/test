@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
-use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 use Throwable;
 use RuntimeException;
 use App\Models\Payment;
@@ -13,7 +12,7 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
-use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 
 class ApprovePaymentUseCase
 {
@@ -101,7 +100,7 @@ class ApprovePaymentUseCase
                 currency: $payment->currency,
                 reference: $payment->full_reference,
                 ultimateDebtorName: $magma->payer_name,
-                ultimateDebtorStreetName: $magma->payer_address_line1,
+                ultimateDebtorStreetName: $magma->payer_address_street,
                 ultimateDebtorCity: $magma->payer_address_city,
                 ultimateDebtorCountry: $magma->payer_address_country,
                 ultimateDebtorPostCode: $magma->payer_address_post_code,

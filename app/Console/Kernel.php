@@ -20,7 +20,7 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
 
         $schedule->command(SyncIfxPaymentStatusesCommand::class)
-            ->everyMinute()
+            ->everyFiveMinutes()
             ->withoutOverlapping()
             ->onOneServer()
             ->runInBackground();

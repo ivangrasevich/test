@@ -44,8 +44,8 @@ class StorePaymentRequest extends FormRequest
             'data.payer.address' => ['required', 'array'],
             'data.payer.address.city' => ['required', 'string', 'max:25'],
             'data.payer.address.country' => ['required', 'string', 'max:2'],
-            'data.payer.address.post_code' => ['nullable', 'string', 'max:10'],
-            'data.payer.address.address_line1' => ['nullable', 'string', 'max:255'],
+            'data.payer.address.post_code' => ['required', 'string', 'max:10'],
+            'data.payer.address.address_line1' => ['required', 'string', 'max:255'],
             'data.payer.address.address_line2' => ['nullable', 'string', 'max:255'],
 
             'data.payee' => ['required', 'array'],

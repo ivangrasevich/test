@@ -108,11 +108,12 @@ class CreatePaymentRequestUseCase
         $magma->payer_country_of_incorporation = $payer->country_of_incorporation;
 
         $payerAddress = $payer->address;
-        $magma->payer_address_city = $payerAddress->city ?? '';
-        $magma->payer_address_country = $payerAddress->country ?? '';
-        $magma->payer_address_post_code = $payerAddress->post_code ?? '';
-        $magma->payer_address_line1 = $payerAddress->address_line1 ?? '';
+        $magma->payer_address_city = $payerAddress->city;
+        $magma->payer_address_country = $payerAddress->country;
+        $magma->payer_address_post_code = $payerAddress->post_code;
+        $magma->payer_address_line1 = $payerAddress->address_line1;
         $magma->payer_address_line2 = $payerAddress->address_line2;
+        $magma->payer_address_street = $this->makeStreet($magma->payer_address_line1);
 
         $registry = $dto->beneficiary_registry_data;
 
@@ -151,5 +152,32 @@ class CreatePaymentRequestUseCase
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    private function makeStreet(string $addressLine1): string
+    {
+        $street = trim($addressLine1);
+
+        // remove symbols not allowed
+        $street = preg_replace(
+            '/[^0-9\p{L} \/\-?:().,\'+!#$%&*=^_`{|}~";<>@\[\]\\\\]/u',
+            '',
+            $street
+        ) ?? $street;
+
+        $street = preg_replace('/\s+/u', ' ', trim($street)) ?? trim($street);
+
+        // if too long: remove comma-separated parts from the end
+        while (mb_strlen($street) > 33 && str_contains($street, ',')) {
+            $street = trim(substr($street, 0, strrpos($street, ',')));
+            $street = preg_replace('/\s+/u', ' ', trim($street)) ?? trim($street);
+        }
+
+        // last resort
+        if (mb_strlen($street) > 33) {
+            $street = mb_substr($street, 0, 33);
+        }
+
+        return trim($street);
     }
 }
