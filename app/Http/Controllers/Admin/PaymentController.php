@@ -192,7 +192,6 @@ final class PaymentController extends Controller
             ]);
 
         return redirect()
-            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
-            ->with('success', "Cancelled: {$affected}");
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
     }
 }
