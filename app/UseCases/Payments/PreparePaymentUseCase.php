@@ -381,7 +381,7 @@ readonly class PreparePaymentUseCase
         $request = new CreateBeneficiariesRequestDTO(
             type: $ctx->profileType,
             address: $addressDto,
-            firstName: $ctx->payeeFirstName,
+            firstNames: $ctx->payeeFirstName,
             lastName: $ctx->payeeLastName,
             name: $ctx->payeeName,
             customerReference: $ctx->payeeCountry,

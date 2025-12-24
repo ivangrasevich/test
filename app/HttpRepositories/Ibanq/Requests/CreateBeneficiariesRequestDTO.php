@@ -13,7 +13,7 @@ final class CreateBeneficiariesRequestDTO extends Data
         public string $type,
         public IbanqAddressDTO $address,
 
-        public ?string $firstName,
+        public ?string $firstNames,
         public ?string $lastName,
         public ?string $name,
         public string $customerReference,
