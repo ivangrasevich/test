@@ -37,16 +37,16 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
             return;
         }
         $payment->loadMissing('magmaPaymentRequest');
-        $ifxStatus = $ibanqPayment->status;
+        $bankStatus = $ibanqPayment->status;
 
-        $localStatus = $this->mapIfxStatusToLocal($ifxStatus, $payment->status);
+        $localStatus = $this->mapIfxStatusToLocal($bankStatus, $payment->status);
 
         // если статус фактически не изменился — можно ничего не делать
-        if ($payment->ifx_status === $ifxStatus && $payment->status === $localStatus) {
+        if ($payment->bank_status === $bankStatus && $payment->status === $localStatus) {
             return;
         }
 
-        $payment->ifx_status = $ifxStatus;
+        $payment->bank_status = $bankStatus;
         $payment->status = $localStatus;
         $payment->save();
 
@@ -55,16 +55,17 @@ final readonly class UpdatePaymentStatusFromIfxUseCase
     }
 
     /**
-     * Карта соответствия статусов IFX -> наших PaymentStatusEnum.
-     * Подстрой под реальные статусы IFX, когда будешь интегрировать.
+     * Карта соответствия статусов bank -> наших PaymentStatusEnum.
+     * Подстрой под реальные статусы bank, когда будешь интегрировать.
      */
-    private function mapIfxStatusToLocal(string $ifxStatus, string $currentLocalStatus): string
+    private function mapIfxStatusToLocal(string $bankStatus, string $currentLocalStatus): string
     {
-        $ifxStatus = strtolower($ifxStatus);
+        $bankStatus = strtolower($bankStatus);
 
-        return match ($ifxStatus) {
+        return match ($bankStatus) {
             'completed', 'executed', 'approved' => PaymentStatusEnum::COMPLETED->value,
-            'failed', 'rejected', 'cancelled' => PaymentStatusEnum::FAILED->value,
+            'failed', 'rejected' => PaymentStatusEnum::FAILED->value,
+            'cancelled' => PaymentStatusEnum::CANCELLED->value,
             default => $currentLocalStatus,
         };
     }

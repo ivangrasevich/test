@@ -20,7 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('beneficiary_account_id')->nullable();
 
             $table->string('status', 64)->default('new');
-            $table->string('ifx_status', 64)->nullable();
+            $table->string('bank_status', 64)->nullable();
 
             $table->unsignedBigInteger('approved_by_id')->nullable();
             $table->timestamp('approved_at')->nullable();
@@ -40,7 +40,7 @@ return new class extends Migration
             // Индексы
             $table->index('beneficiary_account_id', 'idx_payments_beneficiary_account_id');
             $table->index('status', 'idx_payments_status');
-            $table->index('ifx_status', 'idx_payments_ifx_status');
+            $table->index('bank_status', 'idx_payments_bank_status');
             $table->index('created_at', 'idx_payments_created_at');
             $table->index('approved_by_id', 'idx_payments_approved_by_id');
 

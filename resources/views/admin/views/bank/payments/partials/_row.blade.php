@@ -25,8 +25,8 @@
     </td>
 
     <td class="d-none d-xl-table-cell">
-        @if($payment->ifx_status)
-            <span class="badge bg-light text-muted">{{ $payment->ifx_status }}</span>
+        @if($payment->bank_status)
+            <span class="badge bg-light text-muted">{{ $payment->bank_status }}</span>
         @else
             —
         @endif
