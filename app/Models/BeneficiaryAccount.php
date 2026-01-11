@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int $id
  * @property int $beneficiary_id
  *
- * @property string|null $ifx_account_id
+ * @property string|null $account_id
  *
  * @property string $currency
  * @property string|null $account_holder
@@ -53,7 +53,7 @@ class BeneficiaryAccount extends Model
      */
     protected $fillable = [
         'beneficiary_id',
-        'ifx_account_id',
+        'account_id',
 
         'currency',
         'account_holder',

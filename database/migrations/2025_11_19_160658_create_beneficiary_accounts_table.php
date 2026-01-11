@@ -18,8 +18,8 @@ return new class extends Migration
 
             $table->unsignedBigInteger('beneficiary_id');
 
-            // Внешний ID счёта в IFX
-            $table->string('ifx_account_id', 64)
+            // Внешний ID счёта
+            $table->string('account_id', 64)
                 ->nullable()
                 ->unique();
 

@@ -421,7 +421,7 @@ readonly class PreparePaymentUseCase
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx,
     ): BeneficiaryAccount {
-        if ($account->status === SyncStatusEnum::SYNCED->value && $account->ifx_account_id) {
+        if ($account->status === SyncStatusEnum::SYNCED->value && $account->account_id) {
             return $account;
         }
 
@@ -429,7 +429,7 @@ readonly class PreparePaymentUseCase
             $remote = $this->findAccountInIbanq($beneficiary, $ctx);
 
             if ($remote !== null) {
-                $account->ifx_account_id = $remote->id;
+                $account->account_id = $remote->id;
                 $account->status = SyncStatusEnum::SYNCED->value;
                 $account->save();
 
@@ -495,7 +495,7 @@ readonly class PreparePaymentUseCase
                 $dto
             );
 
-            $account->ifx_account_id = $ibanqAccountId;
+            $account->account_id = $ibanqAccountId;
             $account->status = SyncStatusEnum::SYNCED->value;
             $account->save();
 

@@ -88,7 +88,7 @@
                     @php
                         $amountForIfx = number_format($payment->amount / 100, 2, '.', ' ');
 
-                        $ifxBeneficiaryAccountId = $beneficiaryAccount?->ifx_account_id ?? '—';
+                        $ifxBeneficiaryAccountId = $beneficiaryAccount?->account_id ?? '—';
                         $ifxCurrency  = $payment->currency ?? '—';
                         $ifxReference = $payment->full_reference ?? '—';
 

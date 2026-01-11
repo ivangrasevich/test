@@ -57,7 +57,7 @@ class ApprovePaymentUseCase
 
         if (
             $account->status !== SyncStatusEnum::SYNCED->value ||
-            empty($account->ifx_account_id)
+            empty($account->account_id)
         ) {
             throw new RuntimeException('Beneficiary account is not synced with IFX.');
         }
@@ -81,7 +81,7 @@ class ApprovePaymentUseCase
             $amountForIfx = $payment->amount / 100;
 
             $dto = new CreateThirdPartyPaymentRequestDTO(
-                beneficiaryAccountId: $account->ifx_account_id,
+                beneficiaryAccountId: $account->account_id,
                 amount: $amountForIfx,
                 currency: $payment->currency,
                 reference: $payment->full_reference,
