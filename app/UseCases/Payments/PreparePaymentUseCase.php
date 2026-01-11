@@ -208,14 +208,14 @@ readonly class PreparePaymentUseCase
 
     private function syncExistingBeneficiaryIfNeeded(Beneficiary $beneficiary, PreparedPaymentContext $ctx): Beneficiary
     {
-        if ($beneficiary->status === SyncStatusEnum::SYNCED->value && $beneficiary->ifx_beneficiary_id) {
+        if ($beneficiary->status === SyncStatusEnum::SYNCED->value && $beneficiary->beneficiary_id) {
             return $beneficiary;
         }
 
         $remote = $this->searchBeneficiaryInIbanq($ctx);
 
         if ($remote !== null) {
-            $beneficiary->ifx_beneficiary_id = $remote['id'];
+            $beneficiary->beneficiary_id = $remote['id'];
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -230,9 +230,9 @@ readonly class PreparePaymentUseCase
         $remote = $this->searchBeneficiaryInIbanq($ctx);
 
         if ($remote !== null) {
-            // если уже есть локальный с этим ifx_beneficiary_id — используем его
+            // если уже есть локальный с этим beneficiary_id — используем его
             $existing = Beneficiary::query()
-                ->where('ifx_beneficiary_id', $remote['id'])
+                ->where('beneficiary_id', $remote['id'])
                 ->first();
 
             if ($existing !== null) {
@@ -246,7 +246,7 @@ readonly class PreparePaymentUseCase
             $beneficiary->last_name = $ctx->payeeLastName;
             $beneficiary->name = (string) $ctx->payeeName;
             $beneficiary->unique_reference = $ctx->uniqueReference;
-            $beneficiary->ifx_beneficiary_id = $remote['id'];
+            $beneficiary->beneficiary_id = $remote['id'];
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -335,7 +335,7 @@ readonly class PreparePaymentUseCase
         try {
             $ibanqId = $this->createBeneficiaryInIbanq($ctx);
 
-            $beneficiary->ifx_beneficiary_id = $ibanqId;
+            $beneficiary->beneficiary_id = $ibanqId;
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -355,7 +355,7 @@ readonly class PreparePaymentUseCase
         try {
             $ibanqId = $this->createBeneficiaryInIbanq($ctx);
 
-            $beneficiary->ifx_beneficiary_id = $ibanqId;
+            $beneficiary->beneficiary_id = $ibanqId;
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -485,7 +485,7 @@ readonly class PreparePaymentUseCase
                 swiftBic: $account->swift_bic,
             );
 
-            $beneficiaryId = $beneficiary->ifx_beneficiary_id;
+            $beneficiaryId = $beneficiary->beneficiary_id;
             if ($beneficiaryId === null) {
                 throw new RuntimeException('Beneficiary is not synced with Ibanq');
             }
@@ -512,7 +512,7 @@ readonly class PreparePaymentUseCase
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
     ): ?IbanqBeneficiaryAccountResponse {
-        $beneficiaryId = $beneficiary->ifx_beneficiary_id;
+        $beneficiaryId = $beneficiary->beneficiary_id;
         if ($beneficiaryId === null) {
             return null;
         }

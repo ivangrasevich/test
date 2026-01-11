@@ -50,7 +50,7 @@ class ApprovePaymentUseCase
 
         if (
             $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
-            empty($beneficiary->ifx_beneficiary_id)
+            empty($beneficiary->beneficiary_id)
         ) {
             throw new RuntimeException('Beneficiary is not synced with IFX.');
         }

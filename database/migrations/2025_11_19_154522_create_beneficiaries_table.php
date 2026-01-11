@@ -17,7 +17,7 @@ return new class extends Migration
             $table->bigIncrements('id');
 
             // Внешний ID в IFX
-            $table->string('ifx_beneficiary_id', 64)
+            $table->string('beneficiary_id', 64)
                 ->nullable()
                 ->unique();
 

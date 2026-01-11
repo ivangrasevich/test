@@ -61,12 +61,12 @@ class UpdateBeneficiaryDataUseCase
             $beneficiary->save();
             $beneficiary->addresses()->save($address);
 
-            if ($beneficiary->ifx_beneficiary_id !== null) {
+            if ($beneficiary->beneficiary_id !== null) {
                 $payload = $this->buildBeneficiaryUpdatePayload($beneficiary, $address);
 
                 if (!empty($payload)) {
                     $this->ibanq->updateBeneficiary(
-                        $beneficiary->ifx_beneficiary_id,
+                        $beneficiary->beneficiary_id,
                         $payload
                     );
                 }
