@@ -9,7 +9,7 @@ use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\Log;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 
-final readonly class UpdatePaymentStatusFromIfxUseCase
+final readonly class UpdatePaymentStatusUseCase
 {
     public function __construct(
         private IbanqHttpRepositoryInterface $ibanq,

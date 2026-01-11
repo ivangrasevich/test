@@ -7,14 +7,14 @@ namespace App\Console\Commands;
 use App\Models\Payment;
 use Illuminate\Console\Command;
 use App\Enums\PaymentStatusEnum;
-use App\UseCases\Payments\UpdatePaymentStatusFromIfxUseCase;
+use App\UseCases\Payments\UpdatePaymentStatusUseCase;
 
-class SyncIfxPaymentStatusesCommand extends Command
+class SyncPaymentStatusesCommand extends Command
 {
     /**
      * Имя консольной команды.
      */
-    protected $signature = 'payments:sync-ifx-statuses';
+    protected $signature = 'payments:sync-statuses';
 
     /**
      * Описание команды.
@@ -22,7 +22,7 @@ class SyncIfxPaymentStatusesCommand extends Command
     protected $description = 'Sync payment statuses with IFX for payments that have ifx_payment_id but are not in final state.';
 
     public function __construct(
-        private readonly UpdatePaymentStatusFromIfxUseCase $updatePaymentStatusFromIfx,
+        private readonly UpdatePaymentStatusUseCase $updatePaymentStatusFromIfx,
     ) {
         parent::__construct();
     }
@@ -32,7 +32,7 @@ class SyncIfxPaymentStatusesCommand extends Command
         $this->info('Starting IFX payment status sync...');
         Payment::query()
             ->whereNotNull('external_payment_id')
-            ->where('status', PaymentStatusEnum::CREATED_ON_IFX->value)
+            ->where('status', PaymentStatusEnum::CREATED_IN_BANK->value)
             ->orderBy('id')
             ->chunkById(50, function ($payments): void {
 

@@ -46,6 +46,11 @@ return [
         'client_secret' => env('IBANQ_CLIENT_SECRET'),
     ],
 
+    'magma' => [
+        'domain_api' => env('IBANQ_API_DOMAIN'),
+        'access_key' => env('IBANQ_USERNAME'),
+    ],
+
     'gate' => [
         'access_key' => env('GATE_ACCESS_KEY'),
     ],

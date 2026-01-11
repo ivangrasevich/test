@@ -9,7 +9,7 @@ enum PaymentStatusEnum: string
     case PREPARING = 'preparing';
     case ON_REVIEW = 'on_review';
     case APPROVED = 'approved';
-    case CREATED_ON_IFX = 'created_on_ifx';
+    case CREATED_IN_BANK = 'created_in_bank';
     case COMPLETED = 'completed';
     case FAILED = 'failed';
     case CANCELLED = 'cancelled';
@@ -34,7 +34,7 @@ enum PaymentStatusEnum: string
     {
         return [
             self::APPROVED,
-            self::CREATED_ON_IFX,
+            self::CREATED_IN_BANK,
             self::COMPLETED,
             self::CANCELLED,
         ];
@@ -48,5 +48,19 @@ enum PaymentStatusEnum: string
     public function isCancellable(): bool
     {
         return $this === self::ON_REVIEW;
+    }
+
+    public static function finalStatuses(): array
+    {
+        return [
+            self::COMPLETED,
+            self::FAILED,
+            self::CANCELLED,
+        ];
+    }
+
+    public function isFinal(): bool
+    {
+        return in_array($this, self::finalStatuses(), true);
     }
 }

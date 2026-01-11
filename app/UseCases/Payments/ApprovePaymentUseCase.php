@@ -100,10 +100,10 @@ class ApprovePaymentUseCase
             }
 
             $payment->external_payment_id = $ifxPaymentId;
-            $payment->status = PaymentStatusEnum::CREATED_ON_IFX->value;
+            $payment->status = PaymentStatusEnum::CREATED_IN_BANK->value;
             $payment->save();
 
-            $magma->status = PaymentStatusEnum::CREATED_ON_IFX->value;
+            $magma->status = PaymentStatusEnum::CREATED_IN_BANK->value;
             $magma->save();
         } catch (Throwable $e) {
             $this->logMagmaError($magma, $e);

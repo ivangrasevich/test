@@ -6,7 +6,7 @@ use App\Enums\PaymentStatusEnum;
         PaymentStatusEnum::FAILED->value => 'badge bg-danger',
         PaymentStatusEnum::NEW->value, PaymentStatusEnum::PREPARING->value => 'badge bg-secondary',
         PaymentStatusEnum::APPROVED->value => 'badge bg-info text-dark',
-        PaymentStatusEnum::CREATED_ON_IFX->value => 'badge bg-primary',
+        PaymentStatusEnum::CREATED_IN_BANK->value => 'badge bg-primary',
         PaymentStatusEnum::COMPLETED->value => 'badge bg-success',
         PaymentStatusEnum::CANCELLED->value => 'badge bg-dark',
         default => 'badge bg-light text-dark',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
-use App\Console\Commands\SyncIfxPaymentStatusesCommand;
+use App\Console\Commands\SyncPaymentStatusesCommand;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
 class Kernel extends ConsoleKernel
@@ -19,7 +19,7 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
 
-        $schedule->command(SyncIfxPaymentStatusesCommand::class)
+        $schedule->command(SyncPaymentStatusesCommand::class)
             ->everyFiveMinutes()
             ->withoutOverlapping()
             ->onOneServer()
