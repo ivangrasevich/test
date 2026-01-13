@@ -291,22 +291,37 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
 
     private function getToken(): string
     {
-        return Cache::remember('ibanq-token', 3000, function () {
-            $cfg = config('services.ibanq');
+        $cacheKey = 'ibanq-token';
 
-            $response = Http::asForm()
-                ->acceptJson()
-                ->post($cfg['domain_api'] . '/oauth/token', [
-                    'grant_type' => 'password',
-                    'client_id' => $cfg['client_id'],
-                    'client_secret' => $cfg['client_secret'],
-                    'username' => $cfg['username'],
-                    'password' => $cfg['password'],
-                ]);
+        try {
+            return Cache::remember($cacheKey, 3000, function () use ($cacheKey) {
+                $cfg = config('services.ibanq');
 
-            $this->handleResponseErrors($response);
+                $response = Http::asForm()
+                    ->acceptJson()
+                    ->post($cfg['domain_api'] . '/oauth/token', [
+                        'grant_type'    => 'password',
+                        'client_id'     => $cfg['client_id'],
+                        'client_secret' => $cfg['client_secret'],
+                        'username'      => $cfg['username'],
+                        'password'      => $cfg['password'],
+                    ]);
 
-            return $response->json('access_token');
-        });
+                $this->handleResponseErrors($response);
+
+                $token = $response->json('access_token');
+
+                if (empty($token)) {
+                    throw new \RuntimeException('IBANQ access_token is empty');
+                }
+
+                return $token;
+            });
+        } catch (\Throwable $e) {
+            Cache::forget($cacheKey);
+
+            throw $e;
+        }
     }
+
 }
