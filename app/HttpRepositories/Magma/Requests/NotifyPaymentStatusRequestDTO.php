@@ -11,5 +11,6 @@ final class NotifyPaymentStatusRequestDTO extends Data
     public function __construct(
         public string $transactionId,
         public string $status,
+        public string $origin,
     ) {}
 }

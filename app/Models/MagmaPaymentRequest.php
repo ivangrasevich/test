@@ -83,6 +83,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  *
  * @property array|null $errors
  * @property string $status
+ * @property string $origin
  *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -165,6 +166,7 @@ class MagmaPaymentRequest extends Model
 
         'status',
         'errors',
+        'origin',
     ];
 
     protected $casts = [

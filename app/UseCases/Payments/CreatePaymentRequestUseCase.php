@@ -29,6 +29,7 @@ class CreatePaymentRequestUseCase
             $magma->transaction_id = $dto->transaction_id;
             $magma->unique_reference = $dto->unique_reference;
             $magma->status = PaymentStatusEnum::NEW->value;
+            $magma->origin = $dto->origin;
             $this->fillMagmaPaymentRequest($magma, $dto);
             $magma->save();
 

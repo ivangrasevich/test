@@ -28,6 +28,7 @@ final class PaymentObserver
         app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(NotifyPaymentStatusRequestDTO::from([
             'transactionId'     => $payment->magmaPaymentRequest->transaction_id,
             'status'            => $payment->status,
+            'origin'            => $payment->magmaPaymentRequest->origin,
         ]));
     }
 }

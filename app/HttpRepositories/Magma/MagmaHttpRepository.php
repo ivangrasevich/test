@@ -11,14 +11,14 @@ class MagmaHttpRepository implements MagmaHttpRepositoryInterface
 {
     public function notifyPaymentStatus(NotifyPaymentStatusRequestDTO $DTO): void
     {
-         $this->baseRequest()->get('api/en-GB/v1/banking/integrations/webhook/ifx ', $DTO->jsonSerialize());
+         $this->baseRequest($DTO->origin)->get('api/en-GB/v1/banking/integrations/webhook/ifx ', $DTO->jsonSerialize());
     }
 
-    private function baseRequest(): PendingRequest
+    private function baseRequest(string $origin): PendingRequest
     {
-        return Http::baseUrl(config('services.magma.domain_api'))
+        return Http::baseUrl($origin)
             ->withHeaders(['Access-Token' => config('services.magma.access_key')])
-            ->connectTimeout(20)
-            ->timeout(20);
+            ->connectTimeout(10)
+            ->timeout(10);
     }
 }

@@ -47,7 +47,6 @@ return [
     ],
 
     'magma' => [
-        'domain_api' => env('IBANQ_API_DOMAIN'),
         'access_key' => env('IBANQ_USERNAME'),
     ],
 

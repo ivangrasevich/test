@@ -11,9 +11,16 @@ use App\UseCases\Payments\CreatePaymentRequestUseCase;
 
 class PaymentRequestController extends Controller
 {
-    public function store(StorePaymentRequest $request, CreatePaymentRequestUseCase $useCase): JsonResponse
-    {
-        $payment = $useCase->execute(ClientPaymentRequestData::from($request->validated()['data']));
+    public function store(
+        StorePaymentRequest $request,
+        CreatePaymentRequestUseCase $useCase
+    ): JsonResponse {
+        $data = ClientPaymentRequestData::from([
+            ...$request->validated()['data'],
+            'origin' => $request->header('Origin'),
+        ]);
+
+        $payment = $useCase->execute($data);
 
         return response()->json([
             'id'     => $payment->id,

@@ -22,6 +22,7 @@ class PermissionSeeder extends Seeder
             PermissionHelper::make('translators'),
             PermissionHelper::make('variables'),
             PermissionHelper::make('wallet'),
+            PermissionHelper::make('payments'),
     );
 
         // Повторно безопасно: создаём только отсутствующие
