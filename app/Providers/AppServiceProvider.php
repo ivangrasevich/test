@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\HttpRepositories\Magma\MagmaHttpRepository;
+use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
 use App\Models\Payment;
 use App\Observers\PaymentObserver;
 use App\Services\RegisterService;
@@ -22,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(IbanqHttpRepositoryInterface::class, static function ($app) {
             return new IbanqHttpRepository();
+        });
+
+        $this->app->bind(MagmaHttpRepositoryInterface::class, static function ($app) {
+            return new MagmaHttpRepository();
         });
 
         $this->singleton();

@@ -24,16 +24,16 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             ->only(['index', 'store']);
 
         Route::prefix('payments')->name('payments.')->group(static function () {
-            Route::get('/', [PaymentController::class, 'index'])->name('index');
+            Route::get('/', [PaymentController::class, 'index'])->name('index')->middleware('can:payments_access');
 
-            Route::get('{payment}', [PaymentController::class, 'edit'])->name('edit');
+            Route::get('{payment}', [PaymentController::class, 'edit'])->name('edit')->middleware('can:payments_edit');
             Route::put('{payment}/beneficiary', [PaymentController::class, 'updateBeneficiary'])
-                ->name('beneficiary.update');
+                ->name('beneficiary.update')->middleware('can:payments_update');
             Route::put('{payment}/beneficiary-account', [PaymentController::class, 'updateBeneficiaryAccount'])
-                ->name('beneficiary_account.update');
+                ->name('beneficiary_account.update')->middleware('can:payments_update');
 
-            Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove');
-            Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel');
+            Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove')->middleware('can:payments_approve');
+            Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel')->middleware('can:payments_cancel');
         });
     });
 

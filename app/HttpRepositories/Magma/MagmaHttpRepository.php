@@ -24,7 +24,6 @@ class MagmaHttpRepository implements MagmaHttpRepositoryInterface
 {
     public function notifyPaymentStatus(NotifyPaymentStatusRequestDTO $DTO): void
     {
-         $this->baseRequest()->get('/api/wallets', $DTO->jsonSerialize());
     }
 
     private function baseRequest(): PendingRequest

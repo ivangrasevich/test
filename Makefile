@@ -9,10 +9,10 @@ down:      ## stop & remove containers
 	$(DC) down --remove-orphans
 
 composer-install:
-	$(DC) run --rm $(COMPOSER) composer install
+	$(DC) run --rm $(COMPOSER) install --prefer-dist --no-interaction
 
 composer-update:
-	$(DC) run --rm $(COMPOSER) composer update
+	$(DC) run --rm $(COMPOSER) update --prefer-dist --no-interaction
 
 restart:   ## restart stack
 	$(DC) down --remove-orphans

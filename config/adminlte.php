@@ -311,6 +311,7 @@ return [
                     'url'         => 'admin/users',
                     'icon'        => 'fas fa-user',
                     'key'         => 'users',
+                    'can'         => 'users_access',
                     'active'      => ['admin/users/*'],
                 ],
                 [
@@ -318,6 +319,7 @@ return [
                     'url'         => 'admin/roles',
                     'icon'        => 'fas fa-lock',
                     'key'         => 'roles',
+                    'can'         => 'roles_access',
                     'active'      => ['admin/roles/*'],
                 ],
                 [
@@ -350,11 +352,12 @@ return [
 //                    'active'      => ['admin/wallet/*'],
 //                ],
                 [
-                    'text'        => 'Payments',
-                    'url'         => 'admin/payments',
-                    'icon'        => 'fas fa-exchange-alt',
-                    'key'         => 'variables',
-                    'active'      => ['admin/payments/*'],
+                    'text'   => 'Payments',
+                    'url'    => 'admin/payments',
+                    'icon'   => 'fas fa-exchange-alt',
+                    'can'    => 'payments_access',
+                    'key'    => 'payments',
+                    'active' => ['admin/payments/*'],
                 ],
 //                [
 //                    'text'   => 'bank_cards',

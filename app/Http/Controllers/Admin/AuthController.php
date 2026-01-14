@@ -34,21 +34,32 @@ class AuthController extends AdminController
 
     public function login(LoginRequest $request): Redirector|Application|RedirectResponse
     {
-        if(auth('web')->attempt($request->validated())) {
-            if (auth('web')->user()?->roles()->where('key', 'admin')->count() > 0) {
+        if (auth('web')->attempt($request->validated())) {
 
+            $user = auth('web')->user();
+
+            // admin → /admin
+            if ($user->roles()->where('key', 'admin')->exists()) {
                 return redirect('/admin');
-            } else {
-
-                auth('web')->logout();
-
             }
+
+            // approver / reviewer → /admin/payments
+            if (
+                $user->roles()
+                    ->whereIn('key', ['approver', 'reviewer'])
+                    ->exists()
+            ) {
+                return redirect('/admin/payments');
+            }
+
+            auth('web')->logout();
         }
 
-        $errors = new MessageBag(['email' => ['These credentials do not match our records.']]);
-
-        return back()->withErrors($errors);
+        return back()->withErrors([
+            'email' => ['These credentials do not match our records.'],
+        ]);
     }
+
 
     public function logout(): Redirector|Application|RedirectResponse
     {

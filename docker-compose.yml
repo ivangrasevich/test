@@ -7,18 +7,24 @@ services:
         env_file: .env
         volumes:
             - ./:/var/www/html
-            - storage_data:/var/www/html/storage
         depends_on:
             - mysql
             - redis
-        networks: [ appnet ]
+        networks: [appnet]
 
     composer:
         image: composer:2.7
+        container_name: magma-composer
         working_dir: /app
         user: "${UID:-1000}:${GID:-1000}"
+        environment:
+            COMPOSER_CACHE_DIR: /tmp/composer-cache
         volumes:
             - ./:/app
+            - ./docker/php/composer.ini:/usr/local/etc/php/conf.d/99-composer.ini:ro
+        tmpfs:
+            - /tmp:size=1g,uid=1000,gid=1000,mode=1777
+        networks: [ appnet ]
 
     nginx:
         image: nginx:1.27-alpine
@@ -31,7 +37,7 @@ services:
             - storage_data:/var/www/html/storage
         depends_on:
             - php
-        networks: [ appnet ]
+        networks: [appnet]
 
     node:
         image: node:20-alpine
@@ -43,8 +49,8 @@ services:
         ports:
             - "5173:5173"
         environment:
-            - CHOKIDAR_USEPOLLING=true
-        networks: [ appnet ]
+            CHOKIDAR_USEPOLLING: "true"
+        networks: [appnet]
 
     queue:
         build:
@@ -57,9 +63,9 @@ services:
             - ./:/var/www/html
             - storage_data:/var/www/html/storage
         depends_on:
-            - redis
             - php
-        networks: [ appnet ]
+            - redis
+        networks: [appnet]
 
     scheduler:
         build:
@@ -73,7 +79,7 @@ services:
             - storage_data:/var/www/html/storage
         depends_on:
             - php
-        networks: [ appnet ]
+        networks: [appnet]
 
     mysql:
         image: mysql:8.4
@@ -90,26 +96,21 @@ services:
             - "3306:3306"
         volumes:
             - mysql_data:/var/lib/mysql
-        healthcheck:
-            test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-            interval: 10s
-            timeout: 3s
-            retries: 10
-        networks: [ appnet ]
+        networks: [appnet]
 
     redis:
         image: redis:7-alpine
         container_name: magma-redis
         ports:
             - "6379:6379"
-        networks: [ appnet ]
+        networks: [appnet]
 
     mailhog:
         image: axllent/mailpit:latest
         container_name: magma-mailhog
         ports:
             - "8025:8025"
-        networks: [ appnet ]
+        networks: [appnet]
 
 volumes:
     mysql_data:

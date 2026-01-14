@@ -46,4 +46,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(Payment::class, 'approved_by_id');
     }
+
+    public function isAdmin(): bool
+    {
+        return $this->roles()->where('key', 'admin')->exists();
+    }
+
+    public function isPaymentManager(): bool
+    {
+        return $this->roles()->whereIn('key', ['approver', 'reviewer'])->exists();
+    }
 }
