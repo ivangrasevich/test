@@ -50,10 +50,10 @@ enum PaymentStatusEnum: string
         return $this === self::ON_REVIEW;
     }
 
-    public static function finalStatuses(): array
+    public static function notifyStatuses(): array
     {
         return [
-            self::COMPLETED,
+            self::CREATED_IN_BANK,
             self::FAILED,
             self::CANCELLED,
         ];
@@ -61,6 +61,6 @@ enum PaymentStatusEnum: string
 
     public function isFinal(): bool
     {
-        return in_array($this, self::finalStatuses(), true);
+        return in_array($this, self::notifyStatuses(), true);
     }
 }
