@@ -4,6 +4,9 @@
 
     /** @var Paginator|Payment[] $payments */
     $currentGroup = $group ?? 'review';
+
+    $canApprove = auth()->user()->can('payments_approve');
+    $canCancel  = auth()->user()->can('payments_cancel');
 @endphp
 
 @extends('admin.layouts.master')
@@ -46,6 +49,8 @@
             const selectAll  = document.getElementById('select-all');
 
             const boxes = () => Array.from(document.querySelectorAll('.js-payment-checkbox'));
+            const canApprove = approveBtn?.dataset?.can === '1';
+            const canCancel  = cancelBtn?.dataset?.can === '1';
 
             const setEnabled = () => {
                 const active = boxes().filter(cb => !cb.disabled);
@@ -54,8 +59,8 @@
                 countEl.textContent = selected;
 
                 const enable = selected > 0;
-                approveBtn.disabled = !enable;
-                cancelBtn.disabled  = !enable;
+                approveBtn.disabled = !(enable && canApprove);
+                cancelBtn.disabled  = !(enable && canCancel);
 
                 if (!selectAll) return;
                 if (active.length === 0) { selectAll.checked = false; selectAll.indeterminate = false; return; }
@@ -138,7 +143,8 @@
                                 id="btn-bulk-approve"
                                 formaction="{{ route('admin.payments.bulkApprove') }}"
                                 data-loading-text="Approving..."
-                                disabled>
+                                data-can="{{ $canApprove ? 1 : 0 }}"
+                                @unless($canApprove) disabled @endunless>
                             Approve
                         </button>
 
@@ -147,9 +153,11 @@
                                 id="btn-bulk-cancel"
                                 formaction="{{ route('admin.payments.bulkCancel') }}"
                                 data-loading-text="Cancelling..."
-                                disabled>
+                                data-can="{{ $canCancel ? 1 : 0 }}"
+                                @unless($canCancel) disabled @endunless>
                             Cancel
                         </button>
+
                     </div>
 
                     <div class="text-muted fw-medium">

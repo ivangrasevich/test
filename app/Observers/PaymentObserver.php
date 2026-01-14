@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
-use App\HttpRepositories\Magma\Requests\NotifyPaymentStatusRequestDTO;
 use App\Models\Payment;
 use App\Enums\PaymentStatusEnum;
+use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
+use App\HttpRepositories\Magma\Requests\NotifyPaymentStatusRequestDTO;
 
 final class PaymentObserver
 {
@@ -20,7 +20,7 @@ final class PaymentObserver
         $new = $payment->status;
         $newStatus = PaymentStatusEnum::tryFrom($new);
 
-        if (!$newStatus || !$newStatus->isFinal()) {
+        if (!$newStatus || !$newStatus->isNotify()) {
             return;
         }
 

@@ -63,7 +63,7 @@ final readonly class UpdatePaymentStatusUseCase
         $bankStatus = strtolower($bankStatus);
 
         return match ($bankStatus) {
-            'completed', 'executed', 'approved' => PaymentStatusEnum::COMPLETED->value,
+            'completed', 'executed', 'approved', 'sent' => PaymentStatusEnum::COMPLETED->value,
             'failed', 'rejected' => PaymentStatusEnum::FAILED->value,
             'cancelled' => PaymentStatusEnum::CANCELLED->value,
             default => $currentLocalStatus,

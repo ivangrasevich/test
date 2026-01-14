@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Contracts\View\View;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
 use App\DTOs\Payment\UpdateBeneficiaryDataDTO;
@@ -147,8 +146,7 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
 
         }
-
-        $userId = (int) Auth::id();
+        $userId = 1;
 
         $payments = Payment::query()
             ->whereIn('id', $ids)

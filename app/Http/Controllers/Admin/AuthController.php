@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use Illuminate\Routing\Redirector;
-use Illuminate\Support\MessageBag;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
@@ -39,16 +38,12 @@ class AuthController extends AdminController
             $user = auth('web')->user();
 
             // admin → /admin
-            if ($user->roles()->where('key', 'admin')->exists()) {
+            if ($user?->roles()->where('key', 'admin')->exists()) {
                 return redirect('/admin');
             }
 
             // approver / reviewer → /admin/payments
-            if (
-                $user->roles()
-                    ->whereIn('key', ['approver', 'reviewer'])
-                    ->exists()
-            ) {
+            if ($user?->roles()->whereIn('key', ['approver', 'reviewer'])->exists()) {
                 return redirect('/admin/payments');
             }
 
@@ -59,7 +54,6 @@ class AuthController extends AdminController
             'email' => ['These credentials do not match our records.'],
         ]);
     }
-
 
     public function logout(): Redirector|Application|RedirectResponse
     {

@@ -59,7 +59,7 @@ enum PaymentStatusEnum: string
         ];
     }
 
-    public function isFinal(): bool
+    public function isNotify(): bool
     {
         return in_array($this, self::notifyStatuses(), true);
     }

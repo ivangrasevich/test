@@ -3,15 +3,15 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\HttpRepositories\Magma\MagmaHttpRepository;
-use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
 use App\Models\Payment;
-use App\Observers\PaymentObserver;
 use App\Services\RegisterService;
+use App\Observers\PaymentObserver;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use App\HttpRepositories\Ibanq\IbanqHttpRepository;
+use App\HttpRepositories\Magma\MagmaHttpRepository;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
+use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
 
 class AppServiceProvider extends ServiceProvider
 {

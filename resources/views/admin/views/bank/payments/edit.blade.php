@@ -7,6 +7,8 @@
     $beneficiary        = $beneficiaryAccount?->beneficiary;
     $beneficiaryAddress = $beneficiary?->addresses->first();
 
+    $canApprove = auth()->user()->can('payments_approve');
+
     $amountForBank = number_format($payment->amount / 100, 2, '.', ' ');
 @endphp
 
@@ -179,16 +181,14 @@
                         </form>
                     </div>
 
-                    @if($payment->approvedBy || $payment->approved_at)
-                        <hr class="my-3">
-                        <div class="d-flex justify-content-between text-muted">
-                            <div>Approved by: <strong
-                                    class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                            <div>Approved at: <strong
-                                    class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
-                            </div>
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between text-muted">
+                        <div>Approved by: <strong
+                                class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
+                        <div>Approved at: <strong
+                                class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
                         </div>
-                    @endif
+                    </div>
                 </div>
             </div>
 
@@ -509,7 +509,10 @@
                                 <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
                                 <input type="hidden" name="redirect_back" value="1">
 
-                                <button type="submit" class="btn btn-success" data-loading-text="Approving...">
+                                <button type="submit"
+                                        class="btn btn-sm btn-success"
+                                        data-loading-text="Approving..."
+                                    @disabled(!$canApprove)>
                                     Approve
                                 </button>
                             </form>
@@ -518,7 +521,7 @@
                                     class="btn btn-secondary"
                                     disabled
                                     title="Payment cannot be sent to IFX in this status">
-                                Approve and send to IFX
+                                Approve and send to Bank
                             </button>
                         @endif
                     </div>

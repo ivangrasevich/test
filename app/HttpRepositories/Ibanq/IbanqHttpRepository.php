@@ -294,7 +294,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         $cacheKey = 'ibanq-token';
 
         try {
-            return Cache::remember($cacheKey, 3000, function () use ($cacheKey) {
+            return Cache::remember($cacheKey, 3000, function () {
                 $cfg = config('services.ibanq');
 
                 $response = Http::asForm()
@@ -323,5 +323,4 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
             throw $e;
         }
     }
-
 }
