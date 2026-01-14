@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use Illuminate\Support\Facades\Auth;
 use Throwable;
 use App\Models\Payment;
 use Illuminate\Http\Request;
@@ -146,7 +147,7 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
 
         }
-        $userId = 1;
+        $userId = (int) Auth::id();
 
         $payments = Payment::query()
             ->whereIn('id', $ids)
