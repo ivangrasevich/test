@@ -9,7 +9,7 @@ use Spatie\LaravelData\Data;
 final class NotifyPaymentStatusRequestDTO extends Data
 {
     public function __construct(
-        public string $transactionId,
+        public string $transaction_id,
         public string $status,
         public string $origin,
     ) {}
