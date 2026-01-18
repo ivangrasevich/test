@@ -9,7 +9,7 @@ use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\DB;
 use App\DTOs\Payment\UpdateBeneficiaryAccountDataDTO;
 
-class UpdateBeneficiaryAccountDataUseCase
+class UpdatePaymentUseCase
 {
     public function execute(Payment $payment, UpdateBeneficiaryAccountDataDTO $dto): void
     {
