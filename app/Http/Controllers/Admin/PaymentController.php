@@ -13,13 +13,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
 use App\DTOs\Payment\UpdateBeneficiaryDataDTO;
+use App\UseCases\Payments\UpdatePaymentUseCase;
 use App\UseCases\Payments\ApprovePaymentUseCase;
 use Illuminate\Contracts\Foundation\Application;
 use App\DTOs\Payment\UpdateBeneficiaryAccountDataDTO;
 use App\Http\Requests\Payment\UpdateBeneficiaryRequest;
 use App\UseCases\Payments\UpdateBeneficiaryDataUseCase;
 use App\Http\Requests\Payment\UpdateBeneficiaryAccountRequest;
-use App\UseCases\Payments\UpdateBeneficiaryAccountDataUseCase;
 
 final class PaymentController extends Controller
 {
@@ -113,7 +113,7 @@ final class PaymentController extends Controller
     public function updateBeneficiaryAccount(
         UpdateBeneficiaryAccountRequest $request,
         Payment $payment,
-        UpdateBeneficiaryAccountDataUseCase $useCase
+        UpdatePaymentUseCase $useCase
     ): RedirectResponse
     {
         if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
@@ -175,20 +175,21 @@ final class PaymentController extends Controller
     public function bulkCancel(Request $request): RedirectResponse
     {
         $ids = (array) $request->input('payment_ids', []);
-
         if (empty($ids)) {
             return redirect()
                 ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
                 ->withErrors(['general' => 'Select at least one payment.']);
         }
 
-        $affected = Payment::query()
+        Payment::query()
             ->whereIn('id', $ids)
             ->where('status', PaymentStatusEnum::ON_REVIEW->value)
-            ->update([
-                'status' => PaymentStatusEnum::CANCELLED->value,
-                'updated_at' => now(),
-            ]);
+            ->chunkById(100, function ($payments) {
+                foreach ($payments as $payment) {
+                    $payment->status = PaymentStatusEnum::CANCELLED->value;
+                    $payment->save();
+                }
+            });
 
         return redirect()
             ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
