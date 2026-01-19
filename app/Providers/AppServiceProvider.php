@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Providers;
@@ -6,8 +7,11 @@ namespace App\Providers;
 use App\Models\Payment;
 use App\Services\RegisterService;
 use App\Observers\PaymentObserver;
+use App\Services\PaymentProviderFactory;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
+use App\Providers\PaymentProviders\FcbProvider;
+use App\Providers\PaymentProviders\IbanqProvider;
 use App\HttpRepositories\Ibanq\IbanqHttpRepository;
 use App\HttpRepositories\Magma\MagmaHttpRepository;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
@@ -28,6 +32,22 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(MagmaHttpRepositoryInterface::class, static function ($app) {
             return new MagmaHttpRepository();
+        });
+
+        // Payment Providers
+        $this->app->bind(IbanqProvider::class, function ($app) {
+            return new IbanqProvider(
+                $app->make(IbanqHttpRepositoryInterface::class)
+            );
+        });
+
+        $this->app->bind(FcbProvider::class, function ($app) {
+            return new FcbProvider();
+        });
+
+        // Payment Provider Factory
+        $this->app->singleton(PaymentProviderFactory::class, function ($app) {
+            return new PaymentProviderFactory($app);
         });
 
         $this->singleton();

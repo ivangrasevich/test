@@ -1,8 +1,10 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use App\Enums\BankEnum;
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
 use App\Enums\PaymentStatusEnum;
@@ -33,11 +35,15 @@ class CreatePaymentRequestUseCase
             $this->fillMagmaPaymentRequest($magma, $dto);
             $magma->save();
 
+            // Определяем провайдера по валюте платежа
+            $provider = BankEnum::fromCurrency($dto->currency);
+
             $payment = new Payment();
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
             $payment->type = 'payout';
+            $payment->provider = $provider->value;
             $payment->full_reference = $dto->full_reference;
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();

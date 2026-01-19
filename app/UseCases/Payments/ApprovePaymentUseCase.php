@@ -10,13 +10,12 @@ use App\Models\Payment;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
-use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
+use App\Services\PaymentProviderFactory;
 
 class ApprovePaymentUseCase
 {
     public function __construct(
-        private IbanqHttpRepositoryInterface $ibanq,
+        private PaymentProviderFactory $providerFactory,
     ) {
     }
 
@@ -38,7 +37,7 @@ class ApprovePaymentUseCase
         }
 
         if (!empty($payment->external_payment_id)) {
-            throw new RuntimeException('Payment already exists in IFX.');
+            throw new RuntimeException('Payment already exists in bank.');
         }
 
         $account = $payment->beneficiaryAccount;
@@ -52,14 +51,14 @@ class ApprovePaymentUseCase
             $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
             empty($beneficiary->beneficiary_id)
         ) {
-            throw new RuntimeException('Beneficiary is not synced with IFX.');
+            throw new RuntimeException('Beneficiary is not synced with bank.');
         }
 
         if (
             $account->status !== SyncStatusEnum::SYNCED->value ||
             empty($account->account_id)
         ) {
-            throw new RuntimeException('Beneficiary account is not synced with IFX.');
+            throw new RuntimeException('Beneficiary account is not synced with bank.');
         }
 
         if ($payment->amount <= 0) {
@@ -72,34 +71,22 @@ class ApprovePaymentUseCase
 
         $magma = $payment->magmaPaymentRequest;
 
+        // Получаем провайдера для этого платежа
+        $provider = $this->providerFactory->forPayment($payment);
+
         $payment->status = PaymentStatusEnum::APPROVED->value;
         $payment->approved_by_id = $approvedByUserId;
         $payment->approved_at = now();
         $payment->save();
 
         try {
-            $amountForIfx = $payment->amount / 100;
+            $externalPaymentId = $provider->createPayment($payment, $magma);
 
-            $dto = new CreateThirdPartyPaymentRequestDTO(
-                beneficiaryAccountId: $account->account_id,
-                amount: $amountForIfx,
-                currency: $payment->currency,
-                reference: $payment->full_reference,
-                ultimateDebtorName: $magma->payer_name,
-                ultimateDebtorStreetName: $magma->payer_address_street,
-                ultimateDebtorCity: $magma->payer_address_city,
-                ultimateDebtorCountry: $magma->payer_address_country,
-                ultimateDebtorPostCode: $magma->payer_address_post_code,
-                ultimateDebtorIdentificationNumber: $magma->payer_business_profile_id,
-            );
-
-            $ifxPaymentId = $this->ibanq->createThirdPartyPayment($dto);
-
-            if (empty($ifxPaymentId)) {
-                throw new RuntimeException('Empty IFX payment id returned.');
+            if (empty($externalPaymentId)) {
+                throw new RuntimeException('Empty external payment id returned from bank.');
             }
 
-            $payment->external_payment_id = $ifxPaymentId;
+            $payment->external_payment_id = $externalPaymentId;
             $payment->status = PaymentStatusEnum::CREATED_IN_BANK->value;
             $payment->save();
 
@@ -131,4 +118,3 @@ class ApprovePaymentUseCase
         $magma->save();
     }
 }
-

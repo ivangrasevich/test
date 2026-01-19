@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\UseCases\Payments;
 
 use Throwable;
-use RuntimeException;
 use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
@@ -14,18 +13,15 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
+use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
+use App\Contracts\PaymentProviderInterface;
 use App\DTOs\Payment\PreparedPaymentContext;
-use App\HttpRepositories\Ibanq\Responses\IbanqAddressDTO;
-use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountResponse;
-use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
 
 readonly class PreparePaymentUseCase
 {
     public function __construct(
-        private IbanqHttpRepositoryInterface $ibanq,
+        private PaymentProviderFactory $providerFactory,
     ) {
     }
 
@@ -62,6 +58,14 @@ readonly class PreparePaymentUseCase
             return;
         }
 
+        // Определяем провайдера для этого платежа
+        $provider = $this->providerFactory->forPayment($payment);
+
+        // Устанавливаем провайдера в Payment если ещё не установлен
+        if (empty($payment->provider)) {
+            $payment->provider = $provider->getProvider()->value;
+        }
+
         // Переводим Payment в PREPARING
         $payment->status = PaymentStatusEnum::PREPARING->value;
         $payment->save();
@@ -75,14 +79,14 @@ readonly class PreparePaymentUseCase
             }
 
             try {
-                $beneficiary = $this->ensureBeneficiary($ctx);
+                $beneficiary = $this->ensureBeneficiary($provider, $ctx);
             } catch (Throwable $e) {
                 $this->logMagmaError($magma, 'ensure_beneficiary', $e);
                 throw $e;
             }
 
             try {
-                $beneficiaryAccount = $this->ensureBeneficiaryAccount($beneficiary, $ctx);
+                $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
             } catch (Throwable $e) {
                 $this->logMagmaError($magma, 'ensure_beneficiary_account', $e);
                 throw $e;
@@ -193,26 +197,32 @@ readonly class PreparePaymentUseCase
         };
     }
 
-    private function ensureBeneficiary(PreparedPaymentContext $ctx): Beneficiary
-    {
+    private function ensureBeneficiary(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx
+    ): Beneficiary {
         $beneficiary = Beneficiary::query()
             ->where('unique_reference', $ctx->uniqueReference)
+            ->where('provider', $provider->getProvider()->value)
             ->first();
 
         if ($beneficiary !== null) {
-            return $this->syncExistingBeneficiaryIfNeeded($beneficiary, $ctx);
+            return $this->syncExistingBeneficiaryIfNeeded($provider, $beneficiary, $ctx);
         }
 
-        return $this->resolveBeneficiaryViaIbanq($ctx);
+        return $this->resolveBeneficiaryViaProvider($provider, $ctx);
     }
 
-    private function syncExistingBeneficiaryIfNeeded(Beneficiary $beneficiary, PreparedPaymentContext $ctx): Beneficiary
-    {
+    private function syncExistingBeneficiaryIfNeeded(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx
+    ): Beneficiary {
         if ($beneficiary->status === SyncStatusEnum::SYNCED->value && $beneficiary->beneficiary_id) {
             return $beneficiary;
         }
 
-        $remote = $this->searchBeneficiaryInIbanq($ctx);
+        $remote = $provider->searchBeneficiary($ctx);
 
         if ($remote !== null) {
             $beneficiary->beneficiary_id = $remote['id'];
@@ -222,17 +232,20 @@ readonly class PreparePaymentUseCase
             return $beneficiary;
         }
 
-        return $this->createBeneficiaryInIbanqFromLocal($beneficiary, $ctx);
+        return $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
     }
 
-    private function resolveBeneficiaryViaIbanq(PreparedPaymentContext $ctx): Beneficiary
-    {
-        $remote = $this->searchBeneficiaryInIbanq($ctx);
+    private function resolveBeneficiaryViaProvider(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx
+    ): Beneficiary {
+        $remote = $provider->searchBeneficiary($ctx);
 
         if ($remote !== null) {
             // если уже есть локальный с этим beneficiary_id — используем его
             $existing = Beneficiary::query()
                 ->where('beneficiary_id', $remote['id'])
+                ->where('provider', $provider->getProvider()->value)
                 ->first();
 
             if ($existing !== null) {
@@ -241,7 +254,7 @@ readonly class PreparePaymentUseCase
 
             $beneficiary = new Beneficiary();
             $beneficiary->beneficiary_type = $ctx->profileType;
-            $beneficiary->provider = BankEnum::IBANQ->value;
+            $beneficiary->provider = $provider->getProvider()->value;
             $beneficiary->first_names = $ctx->payeeFirstName;
             $beneficiary->last_name = $ctx->payeeLastName;
             $beneficiary->name = (string) $ctx->payeeName;
@@ -263,58 +276,16 @@ readonly class PreparePaymentUseCase
             return $beneficiary;
         }
 
-        return $this->createBeneficiaryCompletelyNew($ctx);
+        return $this->createBeneficiaryCompletelyNew($provider, $ctx);
     }
 
-    /**
-     * Ищем бенефициара в Ibanq по uniqueReference.
-     */
-    private function searchBeneficiaryInIbanq(PreparedPaymentContext $ctx): ?array
-    {
-        $response = $this->ibanq->listBeneficiaries($ctx->uniqueReference);
-
-        foreach ($response->data ?? [] as $item) {
-            $id = $item->id ?? null;
-            if ($id === null) {
-                continue;
-            }
-
-            // 1) по uniqueReference
-            if (($item->uniqueReference ?? null) === $ctx->uniqueReference) {
-                return ['id' => $id];
-            }
-
-            $type = $ctx->profileType;
-
-            if ($type === 'corporate') {
-                if (trim(($item->name ?? '')) === trim((string) $ctx->payeeName)) {
-                    return ['id' => $id];
-                }
-            }
-
-            if ($type === 'individual') {
-                $ctxFirst = $ctx->payeeFirstName ?? null;
-                $ctxLast = $ctx->payeeLastName ?? null;
-
-                if (!empty($ctxFirst) && !empty($ctxLast)) {
-                    if (
-                        ($item->firstName ?? null) === $ctxFirst
-                        && ($item->lastName ?? null) === $ctxLast
-                    ) {
-                        return ['id' => $id];
-                    }
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private function createBeneficiaryCompletelyNew(PreparedPaymentContext $ctx): Beneficiary
-    {
+    private function createBeneficiaryCompletelyNew(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx
+    ): Beneficiary {
         $beneficiary = new Beneficiary();
         $beneficiary->beneficiary_type = $ctx->profileType;
-        $beneficiary->provider = BankEnum::IBANQ->value;
+        $beneficiary->provider = $provider->getProvider()->value;
         $beneficiary->first_names = $ctx->payeeFirstName;
         $beneficiary->last_name = $ctx->payeeLastName;
         $beneficiary->name = (string) $ctx->payeeName;
@@ -333,9 +304,9 @@ readonly class PreparePaymentUseCase
         $beneficiaryAddress->save();
 
         try {
-            $ibanqId = $this->createBeneficiaryInIbanq($ctx);
+            $externalId = $provider->createBeneficiary($ctx);
 
-            $beneficiary->beneficiary_id = $ibanqId;
+            $beneficiary->beneficiary_id = $externalId;
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -348,14 +319,15 @@ readonly class PreparePaymentUseCase
         }
     }
 
-    private function createBeneficiaryInIbanqFromLocal(
+    private function createBeneficiaryInBankFromLocal(
+        PaymentProviderInterface $provider,
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
     ): Beneficiary {
         try {
-            $ibanqId = $this->createBeneficiaryInIbanq($ctx);
+            $externalId = $provider->createBeneficiary($ctx);
 
-            $beneficiary->beneficiary_id = $ibanqId;
+            $beneficiary->beneficiary_id = $externalId;
             $beneficiary->status = SyncStatusEnum::SYNCED->value;
             $beneficiary->save();
 
@@ -366,29 +338,6 @@ readonly class PreparePaymentUseCase
 
             throw $e;
         }
-    }
-
-    private function createBeneficiaryInIbanq(PreparedPaymentContext $ctx): string
-    {
-        $addressDto = new IbanqAddressDTO(
-            addressLine1: $ctx->address->addressLine1,
-            addressLine2: $ctx->address->addressLine2,
-            city: $ctx->address->city ?? '',
-            postCode: $ctx->address->postCode,
-            country: $ctx->address->country ?? '',
-        );
-
-        $request = new CreateBeneficiariesRequestDTO(
-            type: $ctx->profileType,
-            address: $addressDto,
-            firstNames: $ctx->payeeFirstName,
-            lastName: $ctx->payeeLastName,
-            name: $ctx->payeeName,
-            customerReference: $ctx->payeeCountry,
-            uniqueReference: $ctx->uniqueReference,
-        );
-
-        return $this->ibanq->createBeneficiary($request);
     }
 
     // -------------------------------------------------
@@ -396,6 +345,7 @@ readonly class PreparePaymentUseCase
     // -------------------------------------------------
 
     private function ensureBeneficiaryAccount(
+        PaymentProviderInterface $provider,
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
     ): BeneficiaryAccount {
@@ -410,13 +360,14 @@ readonly class PreparePaymentUseCase
         $account = $query->first();
 
         if ($account !== null) {
-            return $this->syncExistingAccountIfNeeded($beneficiary, $account, $ctx);
+            return $this->syncExistingAccountIfNeeded($provider, $beneficiary, $account, $ctx);
         }
 
-        return $this->createNewAccountAndSync($beneficiary, $ctx);
+        return $this->createNewAccountAndSync($provider, $beneficiary, $ctx);
     }
 
     private function syncExistingAccountIfNeeded(
+        PaymentProviderInterface $provider,
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx,
@@ -426,17 +377,17 @@ readonly class PreparePaymentUseCase
         }
 
         try {
-            $remote = $this->findAccountInIbanq($beneficiary, $ctx);
+            $remote = $provider->searchBeneficiaryAccount($beneficiary, $ctx);
 
             if ($remote !== null) {
-                $account->account_id = $remote->id;
+                $account->account_id = $remote['id'];
                 $account->status = SyncStatusEnum::SYNCED->value;
                 $account->save();
 
                 return $account;
             }
 
-            return $this->createNewAccountAndSync($beneficiary, $ctx, $account);
+            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
         } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
@@ -446,6 +397,7 @@ readonly class PreparePaymentUseCase
     }
 
     private function createNewAccountAndSync(
+        PaymentProviderInterface $provider,
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx,
         ?BeneficiaryAccount $existing = null,
@@ -475,27 +427,9 @@ readonly class PreparePaymentUseCase
         $account->save();
 
         try {
-            $dto = new CreateBeneficiaryAccountRequestDTO(
-                currency: $account->currency,
-                accountHolder: $account->account_holder,
-                nickname: $account->nickname,
-                defaultReference: $account->default_reference,
-                accountNumber: $account->account_number,
-                iban: $account->iban,
-                swiftBic: $account->swift_bic,
-            );
+            $externalAccountId = $provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
 
-            $beneficiaryId = $beneficiary->beneficiary_id;
-            if ($beneficiaryId === null) {
-                throw new RuntimeException('Beneficiary is not synced with Ibanq');
-            }
-
-            $ibanqAccountId = $this->ibanq->addBeneficiaryAccount(
-                $beneficiaryId,
-                $dto
-            );
-
-            $account->account_id = $ibanqAccountId;
+            $account->account_id = $externalAccountId;
             $account->status = SyncStatusEnum::SYNCED->value;
             $account->save();
 
@@ -506,33 +440,5 @@ readonly class PreparePaymentUseCase
 
             throw $e;
         }
-    }
-
-    private function findAccountInIbanq(
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): ?IbanqBeneficiaryAccountResponse {
-        $beneficiaryId = $beneficiary->beneficiary_id;
-        if ($beneficiaryId === null) {
-            return null;
-        }
-
-        $response = $this->ibanq->listBeneficiaryAccounts($beneficiaryId);
-
-        foreach ($response->data ?? [] as $item) {
-            $sameCurrency = ($item->currency ?? null) === $ctx->currency;
-
-            if (!empty($ctx->iban)) {
-                if ($sameCurrency && ($item->iban ?? null) === $ctx->iban) {
-                    return $item;
-                }
-            } elseif (!empty($ctx->accountNumber)) {
-                if ($sameCurrency && ($item->accountNumber ?? null) === $ctx->accountNumber) {
-                    return $item;
-                }
-            }
-        }
-
-        return null;
     }
 }
