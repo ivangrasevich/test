@@ -30,7 +30,7 @@ final readonly class UpdatePaymentStatusUseCase
         }
 
         // Получаем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment);
+        $provider = $this->providerFactory->forPayment($payment->provider);
 
         try {
             $bankStatus = $provider->getPaymentStatus($payment->external_payment_id);

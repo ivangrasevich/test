@@ -46,6 +46,14 @@ return [
         'client_secret' => env('IBANQ_CLIENT_SECRET'),
     ],
 
+    'fcb' => [
+        'base_url' => env('FCB_BASE_URL'),
+        'channel_id' => env('FCB_CHANNEL_ID'),
+        'api_version' => env('FCB_API_VERSION', '1.0'),
+        'username' => env('FCB_USERNAME'),
+        'password' => env('FCB_PASSWORD'),
+    ],
+
     'magma' => [
         'access_key' => env('IBANQ_USERNAME'),
     ],

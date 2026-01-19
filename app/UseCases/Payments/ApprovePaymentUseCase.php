@@ -72,7 +72,7 @@ class ApprovePaymentUseCase
         $magma = $payment->magmaPaymentRequest;
 
         // Получаем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment);
+        $provider = $this->providerFactory->forPayment($payment->provider);
 
         $payment->status = PaymentStatusEnum::APPROVED->value;
         $payment->approved_by_id = $approvedByUserId;

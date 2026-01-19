@@ -45,7 +45,7 @@ class UpdateBeneficiaryDataUseCase
         }
 
         // Получаем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment);
+        $provider = $this->providerFactory->forPayment($payment->provider);
 
         /** @var BeneficiaryAddress $address */
         $originalStatus = $payment->status;

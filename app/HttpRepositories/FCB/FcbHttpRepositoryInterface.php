@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\HttpRepositories\FCB;
+
+use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
+use App\HttpRepositories\FCB\Responses\FcbPaymentResponseDTO;
+use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
+use App\HttpRepositories\FCB\Responses\FcbAccountValidationResponseDTO;
+
+interface FcbHttpRepositoryInterface
+{
+    /**
+     * Валидация банковского счёта.
+     */
+    public function validateAccount(FcbAccountValidationRequestDTO $dto): FcbAccountValidationResponseDTO;
+
+    /**
+     * Создание международного платежа (INT).
+     */
+    public function createIntPayment(FcbIntPaymentRequestDTO $dto): FcbPaymentResponseDTO;
+}

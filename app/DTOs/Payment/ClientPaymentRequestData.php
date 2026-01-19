@@ -12,6 +12,7 @@ final class ClientPaymentRequestData extends Data
         public string $unique_reference,
         public float $amount,
         public string $currency,
+        public string $provider,
 
         public string $full_reference,
         public string $origin,

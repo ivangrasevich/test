@@ -59,12 +59,7 @@ readonly class PreparePaymentUseCase
         }
 
         // Определяем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment);
-
-        // Устанавливаем провайдера в Payment если ещё не установлен
-        if (empty($payment->provider)) {
-            $payment->provider = $provider->getProvider()->value;
-        }
+        $provider = $this->providerFactory->forPayment($payment->provider);
 
         // Переводим Payment в PREPARING
         $payment->status = PaymentStatusEnum::PREPARING->value;

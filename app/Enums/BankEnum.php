@@ -16,15 +16,4 @@ enum BankEnum: string
     {
         return self::IBANQ;
     }
-
-    /**
-     * Определяет банк по валюте платежа.
-     */
-    public static function fromCurrency(string $currency): self
-    {
-        return match (strtoupper($currency)) {
-            'BWP' => self::FCB, // Ботсванская пула - FCB
-            default => self::IBANQ,
-        };
-    }
 }
