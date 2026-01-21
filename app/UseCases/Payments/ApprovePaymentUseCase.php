@@ -11,6 +11,7 @@ use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
+use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 
 class ApprovePaymentUseCase
@@ -80,11 +81,20 @@ class ApprovePaymentUseCase
         try {
             $amountForIfx = $payment->amount / 100;
 
+            $purposeOfPayment = null;
+
+            if (!empty($payment->payment_reason)) {
+                $purposeOfPayment = new PurposeOfPaymentDTO(
+                    purposeCode: $payment->payment_reason
+                );
+            }
+
             $dto = new CreateThirdPartyPaymentRequestDTO(
                 beneficiaryAccountId: $account->account_id,
                 amount: $amountForIfx,
                 currency: $payment->currency,
                 reference: $payment->full_reference,
+                purposeOfPayment: $purposeOfPayment,
                 ultimateDebtorName: $magma->payer_name,
                 ultimateDebtorStreetName: $magma->payer_address_street,
                 ultimateDebtorCity: $magma->payer_address_city,
@@ -108,10 +118,10 @@ class ApprovePaymentUseCase
         } catch (Throwable $e) {
             $this->logMagmaError($magma, $e);
 
-            $payment->status = PaymentStatusEnum::FAILED->value;
+            $payment->status = PaymentStatusEnum::BANK_ERROR->value;
             $payment->save();
 
-            $magma->status = PaymentStatusEnum::FAILED->value;
+            $magma->status = PaymentStatusEnum::BANK_ERROR->value;
             $magma->save();
 
             throw $e;

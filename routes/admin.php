@@ -27,8 +27,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             Route::get('/', [PaymentController::class, 'index'])->name('index')->middleware('can:payments_access');
 
             Route::get('{payment}', [PaymentController::class, 'edit'])->name('edit')->middleware('can:payments_edit');
-            Route::put('{payment}/beneficiary', [PaymentController::class, 'updateBeneficiary'])
-                ->name('beneficiary.update')->middleware('can:payments_update');
+            Route::put('{payment}/beneficiary', [PaymentController::class, 'updatePaymentData'])
+                ->name('payment.update')->middleware('can:payments_update');
             Route::put('{payment}/beneficiary-account', [PaymentController::class, 'updateBeneficiaryAccount'])
                 ->name('beneficiary_account.update')->middleware('can:payments_update');
 
