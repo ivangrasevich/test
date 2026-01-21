@@ -210,7 +210,7 @@
                     <hr>
 
                     <form
-                        action="{{ route('admin.payments.beneficiary.update', $payment) }}"
+                        action="{{ route('admin.payments.payment.update', $payment) }}"
                         method="POST"
                         data-loading-form
                     >

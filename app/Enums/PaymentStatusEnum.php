@@ -12,6 +12,7 @@ enum PaymentStatusEnum: string
     case CREATED_IN_BANK = 'created_in_bank';
     case COMPLETED = 'completed';
     case FAILED = 'failed';
+    case BANK_ERROR = 'bank_error';
     case CANCELLED = 'cancelled';
 
     /**
@@ -24,6 +25,7 @@ enum PaymentStatusEnum: string
             self::PREPARING,
             self::ON_REVIEW,
             self::FAILED,
+            self::BANK_ERROR,
         ];
     }
 

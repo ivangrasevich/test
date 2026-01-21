@@ -110,18 +110,25 @@ final class PaymentController extends Controller
         return redirect()->route('admin.payments.edit', $payment);
     }
 
-    public function updateBeneficiaryAccount(
+    public function updatePaymentData(
         UpdateBeneficiaryAccountRequest $request,
         Payment $payment,
         UpdatePaymentUseCase $useCase
     ): RedirectResponse
     {
-        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            $this->notify()->addError('Allowed to change only on on_review status.');
+        $allowedStatuses = [
+            PaymentStatusEnum::ON_REVIEW->value,
+            PaymentStatusEnum::BANK_ERROR->value,
+        ];
+
+        if (!in_array($payment->status, $allowedStatuses, true)) {
+            $this->notify()->addError('Changes are allowed only for payments on review or with a bank error.');
 
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withErrors(['general' => 'Allowed to change only on on_review status.']);
+                ->withErrors([
+                    'general' => 'Changes are allowed only for payments on review or with a bank error.',
+                ]);
         }
 
         try {

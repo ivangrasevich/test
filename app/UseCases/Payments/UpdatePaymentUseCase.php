@@ -21,6 +21,7 @@ class UpdatePaymentUseCase
             $payment->save();
 
             $payment->full_reference = $dto->full_reference;
+            $payment->payment_reason = $dto->payment_reason;
             $payment->save();
 
             // Возвращаем исходный статус
