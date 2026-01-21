@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
@@ -69,6 +70,15 @@ class ApprovePaymentUseCase
 
         if (empty($payment->currency)) {
             throw new RuntimeException('Payment currency is required.');
+        }
+
+        $beneficiaryCountry = $account->bank_country;
+
+        if ($beneficiaryCountry
+            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+            && empty($payment->payment_reason)
+        ) {
+            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
         }
 
         $magma = $payment->magmaPaymentRequest;
