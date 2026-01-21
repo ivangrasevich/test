@@ -47,11 +47,23 @@ return [
     ],
 
     'fcb' => [
+        // Базовый URL API FCB (MAGMAH2H)
         'base_url' => env('FCB_BASE_URL'),
+
+        // Header параметры (обязательные для всех запросов)
         'channel_id' => env('FCB_CHANNEL_ID'),
         'api_version' => env('FCB_API_VERSION', '1.0'),
-        'username' => env('FCB_USERNAME'),
-        'password' => env('FCB_PASSWORD'),
+        'service_version' => env('FCB_SERVICE_VERSION', '10.2'),
+        'country_code' => env('FCB_COUNTRY_CODE', 'BW'),
+
+        // Код филиала для платежей
+        'br_code' => env('FCB_BR_CODE', 'HEAD'),
+
+        // Дебетовый H2H-счёт Magma (fromAccountNo)
+        'debit_account' => env('FCB_DEBIT_ACCOUNT'),
+
+        // Дефолтные значения
+        'default_charge_option' => env('FCB_CHARGE_OPTION', 'OUR'),
     ],
 
     'magma' => [

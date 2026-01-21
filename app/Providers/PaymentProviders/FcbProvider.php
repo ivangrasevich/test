@@ -20,21 +20,22 @@ use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
 use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
 
 /**
- * Провайдер для интеграции с FCB (First Capital Bank).
+ * Провайдер для интеграции с FCB (First Capital Bank) согласно MAGMAH2H.
  *
- * FCB использует специфический формат запросов с блоками header и data.
- * В отличие от IBANQ, FCB не имеет отдельного API для бенефициаров —
- * вместо этого используется прямая валидация счетов и создание платежей.
+ * Архитектура FCB:
+ * - ОДИН платёж = ОДИН HTTP-запрос
+ * - Нет consent, нет polling, нет callback
+ * - Поддерживается ТОЛЬКО transactionTypeCode = "INT"
  *
- * Особенности:
- * - Бенефициары создаются только локально (не синхронизируются с банком)
- * - Валидация счетов происходит через Account Validation API
- * - Статус платежа не может быть запрошен (API недоступен)
+ * Flow:
+ * 1. Create - создание платежа локально (NEW)
+ * 2. Prepare - Account Validation → ON_REVIEW или FAILED
+ * 3. Approve - INT Payment → CREATED_IN_BANK или FAILED
  */
-final class FcbProvider implements PaymentProviderInterface
+final readonly class FcbProvider implements PaymentProviderInterface
 {
     public function __construct(
-        private readonly FcbHttpRepositoryInterface $fcbRepository,
+        private FcbHttpRepositoryInterface $fcbRepository,
     ) {
     }
 
@@ -45,7 +46,6 @@ final class FcbProvider implements PaymentProviderInterface
 
     /**
      * FCB не поддерживает поиск бенефициаров через API.
-     * Возвращает null — бенефициар будет создан локально.
      */
     public function searchBeneficiary(PreparedPaymentContext $ctx): ?array
     {
@@ -54,7 +54,7 @@ final class FcbProvider implements PaymentProviderInterface
 
     /**
      * FCB не имеет API для создания бенефициаров.
-     * Генерируем локальный уникальный идентификатор.
+     * Генерируем локальный идентификатор.
      */
     public function createBeneficiary(PreparedPaymentContext $ctx): string
     {
@@ -63,7 +63,6 @@ final class FcbProvider implements PaymentProviderInterface
 
     /**
      * FCB не поддерживает поиск счетов бенефициаров через API.
-     * Возвращает null — счёт будет создан локально.
      */
     public function searchBeneficiaryAccount(
         Beneficiary $beneficiary,
@@ -73,8 +72,10 @@ final class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * Создание счёта бенефициара.
-     * Перед созданием валидируем счёт через FCB Account Validation API.
+     * Создание счёта бенефициара с валидацией через FCB API.
+     *
+     * Account Validation выполняется на этапе Prepare.
+     * Если validation FAIL → платеж FAILED.
      */
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
@@ -84,7 +85,7 @@ final class FcbProvider implements PaymentProviderInterface
         $accountNumber = $ctx->accountNumber;
 
         if (empty($accountNumber)) {
-            throw new BusinessException('FCB: Account number or IBAN is required');
+            throw new BusinessException('FCB: Account number is required');
         }
 
         $this->validateAccountInFcb($accountNumber);
@@ -93,7 +94,11 @@ final class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * Создание международного платежа в FCB.
+     * Создание INT платежа в FCB.
+     *
+     * Вызывается на этапе Approve.
+     * Формирует полный payload согласно документации MAGMAH2H.
+     * @throws BusinessException
      */
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string
     {
@@ -101,23 +106,21 @@ final class FcbProvider implements PaymentProviderInterface
 
         $dto = new FcbIntPaymentRequestDTO(
             header: $header,
-            transactionNo: $payment->id . '_' . time(),
-            transactionTypeCode: 'INT',
-            fromAccountNo: $magma->payer_iban,
-            toAccountNo: $magma->payee_account_number,
+            transactionNo: $this->transactionNo($payment),
+            toAccountNo: $this->getToAccountNo($magma),
             transactionAmount: $payment->amount / 100,
             transactionDate: now()->format('Y-m-d'),
             transactionCurrency: $payment->currency,
-            beneficiaryName: $magma->payee_name,
+
+            beneficiaryName: $this->truncate($magma->payee_name, 140),
             beneficiaryCountry: $magma->payee_address_country,
-            beneficiarySwiftCode: $magma->payee_swift_code ?? '',
-            remitPurpose: $this->extractRemitPurpose($magma->full_reference),
-            dmsIndex: $this->generateDmsIndex(),
-            tresRefNumber: $this->generateTresRefNumber($payment),
-            brCode: $this->getBrCode(),
-            exchangeRateCode: $this->getExchangeRateCode($payment->currency),
+            beneficiarySwiftCode: $magma->payee_swift_code,
             remarks1: $this->truncate($magma->full_reference, 100),
-            remarks2: null,
+            remitPurpose: $this->extractRemitPurpose($magma->full_reference),
+
+            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 100),
+            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 100),
+            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 100),
         );
 
         $response = $this->fcbRepository->createIntPayment($dto);
@@ -138,16 +141,14 @@ final class FcbProvider implements PaymentProviderInterface
 
     /**
      * FCB не предоставляет API для проверки статуса платежа.
-     * Возвращаем статус CREATED_IN_BANK как значение по умолчанию.
      */
     public function getPaymentStatus(string $externalPaymentId): string
     {
-        // FCB API для проверки статуса недоступен (официально подтверждено)
         return PaymentStatusEnum::CREATED_IN_BANK->value;
     }
 
     /**
-     * Маппинг статуса FCB на локальный статус платежа.
+     * Маппинг статуса FCB на локальный статус.
      */
     public function mapBankStatusToLocal(string $bankStatus, string $currentLocalStatus): string
     {
@@ -166,8 +167,6 @@ final class FcbProvider implements PaymentProviderInterface
      */
     public function updateBeneficiary(string $externalBeneficiaryId, array $payload): void
     {
-        // FCB не имеет API для обновления бенефициаров
-        // Локальные данные обновляются только в нашей БД
     }
 
     /**
@@ -178,12 +177,10 @@ final class FcbProvider implements PaymentProviderInterface
         string $externalAccountId,
         array $payload
     ): void {
-        // FCB не имеет API для обновления счетов
-        // Локальные данные обновляются только в нашей БД
     }
 
     /**
-     * Валидация счёта через FCB API.
+     * Валидация счёта через FCB Account Validation API.
      */
     private function validateAccountInFcb(string $accountId): void
     {
@@ -206,35 +203,26 @@ final class FcbProvider implements PaymentProviderInterface
         }
     }
 
+    /**
+     * Получить toAccountNo (счёт получателя).
+     */
+    private function getToAccountNo(MagmaPaymentRequest $magma): string
+    {
+        if (!$magma->payee_account_number) {
+            throw new BusinessException('FCB: Account number is required');
+        }
+
+        return $magma->payee_account_number;
+    }
+
+    private function transactionNo(Payment $payment): string
+    {
+        return 'TXN' . $payment->id . '_' . $payment->currency;
+    }
+
     private function extractRemitPurpose(string $reference): string
     {
         return $this->truncate($reference, 50);
-    }
-
-    private function generateDmsIndex(): string
-    {
-        return 'DMS' . date('Ymd') . Str::random(6);
-    }
-
-    private function generateTresRefNumber(Payment $payment): string
-    {
-        return 'TRES' . $payment->id . date('His');
-    }
-
-    private function getBrCode(): string
-    {
-        return config('services.fcb.br_code', 'HEAD');
-    }
-
-    private function getExchangeRateCode(string $currency): string
-    {
-        return match (strtoupper($currency)) {
-            'BWP' => 'STANDARD',
-            'USD' => 'USD_RATE',
-            'EUR' => 'EUR_RATE',
-            'GBP' => 'GBP_RATE',
-            default => 'STANDARD',
-        };
     }
 
     private function truncate(string $value, int $maxLength): string

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\HttpRepositories\FCB;
 
+use App\HttpRepositories\FCB\Requests\FcbTransactionInquiryRequestDTO;
+use App\HttpRepositories\FCB\Responses\PaymentInquiryResult;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -16,40 +18,36 @@ use App\HttpRepositories\FCB\Responses\FcbAccountValidationResponseDTO;
 
 class FcbHttpRepository implements FcbHttpRepositoryInterface
 {
-    private const ENDPOINT = '/IFSWebServices';
-    private const SERVICE_ACCOUNT_VALIDATION = 'AccountValidation';
-    private const SERVICE_INT_PAYMENT = 'IntPayment';
+    /**
+     * Account Validation endpoint.
+     */
+    private const string ENDPOINT_ACCOUNT_VALIDATION = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow#Index';
 
+    /**
+     * INT Payment endpoint.
+     */
+    private const string ENDPOINT_INT_PAYMENT = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow#Index';
+
+    /**
+     * Валидация банковского счёта.
+     */
     public function validateAccount(FcbAccountValidationRequestDTO $dto): FcbAccountValidationResponseDTO
     {
-        $payload = $dto->toRequestPayload();
+        $response = $this->baseRequest()->post(self::ENDPOINT_ACCOUNT_VALIDATION, $dto->toRequestPayload());
 
-        Log::info('FCB validateAccount request', ['payload' => $payload]);
-
-        $response = $this->baseRequest()->post(
-            self::ENDPOINT . '?arguments=-AMainFlow#Index',
-            $payload
-        );
+        $this->handleResponseErrors($response);
 
         $json = $response->json() ?? [];
 
         return FcbAccountValidationResponseDTO::fromResponse($json);
     }
 
+    /**
+     * Создание международного платежа (INT).
+     */
     public function createIntPayment(FcbIntPaymentRequestDTO $dto): FcbPaymentResponseDTO
     {
-        $payload = $dto->toRequestPayload();
-
-        Log::info('FCB createIntPayment request', [
-            'transactionNo' => $dto->transactionNo,
-            'amount' => $dto->transactionAmount,
-            'currency' => $dto->transactionCurrency,
-        ]);
-
-        $response = $this->baseRequest()->post(
-            self::ENDPOINT . '?arguments=-AMainFlow#Index',
-            $payload
-        );
+        $response = $this->baseRequest()->post(self::ENDPOINT_INT_PAYMENT, $dto->toRequestPayload());
 
         $this->handleResponseErrors($response);
 
@@ -58,6 +56,24 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         return FcbPaymentResponseDTO::fromResponse($json);
     }
 
+    public function inquire(
+        FcbTransactionInquiryRequestDTO $dto
+    ): PaymentInquiryResult {
+        $response = Http::baseUrl(config('services.fcb.base_url'))
+            ->acceptJson()
+            ->asJson()
+            ->timeout(60)
+            ->post(
+                '/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow#Index',
+                $dto->toArray()
+            );
+
+        return PaymentInquiryResult::from($response->json());
+    }
+
+    /**
+     * Базовый HTTP-клиент с авторизацией.
+     */
     private function baseRequest(): PendingRequest
     {
         $config = config('services.fcb');
@@ -65,21 +81,21 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         return Http::baseUrl($config['base_url'])
             ->acceptJson()
             ->asJson()
-            ->withBasicAuth($config['username'], $config['password'])
             ->connectTimeout(30)
             ->timeout(60);
     }
 
+    /**
+     * Обработка HTTP-ошибок.
+     */
     private function handleResponseErrors(Response $response): void
     {
         if ($response->serverError()) {
-            Log::error('FCB server error', ['body' => $response->body()]);
-            throw new BusinessException('FCB server error: ' . $response->body());
+            throw new BusinessException("FCB server error ({$response->status()})");
         }
 
         if ($response->clientError()) {
-            Log::error('FCB client error', ['body' => $response->body()]);
-            throw new BusinessException('FCB client error: ' . $response->body());
+            throw new BusinessException("FCB client error ({$response->status()})");
         }
     }
 }

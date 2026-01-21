@@ -33,7 +33,11 @@ class FcbProviderTest extends TestCase
         config([
             'services.fcb.channel_id' => 'TEST_CHANNEL',
             'services.fcb.api_version' => '1.0',
+            'services.fcb.service_version' => '1.0',
+            'services.fcb.country_code' => 'BW',
             'services.fcb.br_code' => 'TEST_BR',
+            'services.fcb.debit_account' => 'TEST_DEBIT_ACC',
+            'services.fcb.default_charge_option' => 'OUR',
         ]);
 
         $this->mockRepository = Mockery::mock(FcbHttpRepositoryInterface::class);
@@ -185,7 +189,7 @@ class FcbProviderTest extends TestCase
         $ctx = $this->createMockContext(iban: null, accountNumber: null);
 
         $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('FCB: Account number or IBAN is required');
+        $this->expectExceptionMessage('FCB: Account number is required');
 
         $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
     }
