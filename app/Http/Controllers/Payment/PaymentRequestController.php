@@ -16,14 +16,16 @@ class PaymentRequestController extends Controller
         StorePaymentRequest $request,
         CreatePaymentRequestUseCase $useCase
     ): JsonResponse {
-        if (empty($request->header('Origin'))) {
-            throw new BusinessException('Origin header not set');
-        }
+//        if (empty($request->header('Origin'))) {
+//            throw new BusinessException('Origin header not set');
+//        }
+//
+//        $data = ClientPaymentRequestData::from([
+//            ...$request->validated()['data'],
+//            'origin' => $request->header('Origin'),
+//        ]); //todo
 
-        $data = ClientPaymentRequestData::from([
-            ...$request->validated()['data'],
-            'origin' => $request->header('Origin'),
-        ]);
+        $data = ClientPaymentRequestData::from([$request->validated()['data']]);
 
         $payment = $useCase->execute($data);
 

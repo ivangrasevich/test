@@ -310,8 +310,7 @@ return [
                     'text'        => 'users',
                     'url'         => 'admin/users',
                     'icon'        => 'fas fa-user',
-                    'key'         => 'users',
-                    'can'         => 'users_access',
+                    'key'         => 'users', //todo
                     'active'      => ['admin/users/*'],
                 ],
                 [
@@ -355,8 +354,7 @@ return [
                     'text'   => 'Payments',
                     'url'    => 'admin/payments',
                     'icon'   => 'fas fa-exchange-alt',
-                    'can'    => 'payments_access',
-                    'key'    => 'payments',
+                    'can'    => 'payments_access', //todo
                     'active' => ['admin/payments/*'],
                 ],
 //                [

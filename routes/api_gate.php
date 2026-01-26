@@ -6,4 +6,4 @@ use App\Http\Controllers\Payment\PaymentRequestController;
 
 Route::prefix('payments')->group(function () {
     Route::post('/request', [PaymentRequestController::class, 'store']);
-});//
+});
