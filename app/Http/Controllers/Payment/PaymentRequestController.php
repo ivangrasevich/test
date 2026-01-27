@@ -25,7 +25,7 @@ class PaymentRequestController extends Controller
 //            'origin' => $request->header('Origin'),
 //        ]); //todo
 
-        $data = ClientPaymentRequestData::from([$request->validated()['data']]);
+        $data = ClientPaymentRequestData::from($request->validated()['data']);
 
         $payment = $useCase->execute($data);
 
