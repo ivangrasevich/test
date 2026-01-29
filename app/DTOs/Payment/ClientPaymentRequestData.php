@@ -14,7 +14,7 @@ final class ClientPaymentRequestData extends Data
         public string $currency,
 
         public string $full_reference,
-//        public string $origin, //todo
+        public string $origin,
         public ?string $created_at,
 
         public ?string $beneficiary_account_id,
