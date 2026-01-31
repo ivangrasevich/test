@@ -146,8 +146,6 @@
                     <hr class="my-3">
 
                     <div class="mt-4">
-                        <label class="form-label mb-2"><strong>Payment reference</strong></label>
-
                         <form
                             action="{{ route('admin.payments.payment.update', $payment) }}"
                             method="POST"
@@ -156,25 +154,58 @@
                             @csrf
                             @method('PUT')
 
-                            <textarea
-                                name="full_reference"
-                                rows="2"
-                                class="form-control @error('full_reference') is-invalid @enderror"
-                            >{{ old('full_reference', $payment->full_reference) }}</textarea>
+                            {{-- Reference + Reason --}}
+                            <div class="row g-2 mb-2">
+                                {{-- Payment reference --}}
+                                <div class="col-md-8">
+                                    <label class="form-label mb-1">
+                                        <strong>Payment reference</strong>
+                                    </label>
 
-                            @error('full_reference')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+                                    <input
+                                        type="text"
+                                        name="full_reference"
+                                        class="form-control @error('full_reference') is-invalid @enderror"
+                                        value="{{ old('full_reference', $payment->full_reference) }}"
+                                    >
 
+                                    @error('full_reference')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- Payment reason --}}
+                                <div class="col-md-4">
+                                    <label class="form-label mb-1">
+                                        <strong>Payment reason</strong>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="payment_reason"
+                                        class="form-control @error('payment_reason') is-invalid @enderror"
+                                        placeholder="e.g. GDE"
+                                        value="{{ old('payment_reason', $payment->payment_reason) }}"
+                                    >
+
+                                    @error('payment_reason')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            {{-- Status + Submit --}}
                             <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="text-muted">Payment status:</span>
                                     <span style="font-size: 1.2rem;">
-                                        @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
-                                    </span>
+                    @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
+                </span>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary px-4" data-loading-text="Updating...">
+                                <button type="submit"
+                                        class="btn btn-primary px-4"
+                                        data-loading-text="Updating...">
                                     Update
                                 </button>
                             </div>
@@ -183,9 +214,9 @@
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between text-muted">
-                        <div>Approved by: <strong
+                        <div>Actioned by: <strong
                                 class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                        <div>Approved at: <strong
+                        <div>Actioned at: <strong
                                 class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
                         </div>
                     </div>
@@ -210,7 +241,7 @@
                     <hr>
 
                     <form
-                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
+                        action="{{ route('admin.payments.payment.update', $payment) }}"
                         method="POST"
                         data-loading-form
                     >
