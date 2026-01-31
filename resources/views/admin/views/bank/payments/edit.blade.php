@@ -149,7 +149,7 @@
                         <label class="form-label mb-2"><strong>Payment reference</strong></label>
 
                         <form
-                            action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
+                            action="{{ route('admin.payments.payment.update', $payment) }}"
                             method="POST"
                             data-loading-form
                         >
@@ -210,7 +210,7 @@
                     <hr>
 
                     <form
-                        action="{{ route('admin.payments.payment.update', $payment) }}"
+                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
                         method="POST"
                         data-loading-form
                     >
