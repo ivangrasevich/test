@@ -214,9 +214,9 @@
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between text-muted">
-                        <div>Approved by: <strong
+                        <div>Actioned by: <strong
                                 class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                        <div>Approved at: <strong
+                        <div>Actioned at: <strong
                                 class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
                         </div>
                     </div>
@@ -241,7 +241,7 @@
                     <hr>
 
                     <form
-                        action="{{ route('admin.payments.payment.update', $payment) }}"
+                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
                         method="POST"
                         data-loading-form
                     >
