@@ -10,7 +10,7 @@ final class UpdateBeneficiaryAccountDataDTO extends Data
 {
     public function __construct(
         public string $full_reference,
-        public string $payment_reason,
+        public ?string $payment_reason,
     ) {
     }
 }
