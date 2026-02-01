@@ -104,6 +104,14 @@ return [
             ],
         ],
 
+        'api-http' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/api-http.log'),
+            'level' => 'info',
+            'days' => 14,
+            'replace_placeholders' => true,
+        ],
+
         'syslog' => [
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),
