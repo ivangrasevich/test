@@ -19,7 +19,8 @@ class ApprovePaymentUseCase
 {
     public function __construct(
         private IbanqHttpRepositoryInterface $ibanq,
-    ) {
+    )
+    {
     }
 
     /**
@@ -72,23 +73,23 @@ class ApprovePaymentUseCase
             throw new RuntimeException('Payment currency is required.');
         }
 
-        $beneficiaryCountry = $account->bank_country;
-
-        if ($beneficiaryCountry
-            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
-            && empty($payment->payment_reason)
-        ) {
-            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
-        }
-
         $magma = $payment->magmaPaymentRequest;
 
-        $payment->status = PaymentStatusEnum::APPROVED->value;
-        $payment->approved_by_id = $approvedByUserId;
-        $payment->approved_at = now();
-        $payment->save();
-
         try {
+            $beneficiaryCountry = $account->bank_country;
+
+            if ($beneficiaryCountry
+                && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+                && empty($payment->payment_reason)
+            ) {
+                throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
+            }
+
+            $payment->status = PaymentStatusEnum::APPROVED->value;
+            $payment->approved_by_id = $approvedByUserId;
+            $payment->approved_at = now();
+            $payment->save();
+
             $amountForIfx = $payment->amount / 100;
 
             $purposeOfPayment = null;
