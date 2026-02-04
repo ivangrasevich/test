@@ -90,7 +90,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
         $this->validateAccountInFcb($accountNumber);
 
-        return 'fcb_acc_' . Str::uuid()->toString();
+        return 'fcb_local_acc_' . Str::uuid()->toString();
     }
 
     /**
