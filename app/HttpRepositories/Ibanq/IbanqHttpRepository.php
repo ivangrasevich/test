@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use App\Exceptions\BusinessException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Client\PendingRequest;
+use App\Http\Middleware\OutgoingHttpApiLogger;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
@@ -282,6 +283,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         $token = $this->getToken();
 
         return Http::baseUrl(config('services.ibanq.domain_api'))
+            ->withMiddleware(new OutgoingHttpApiLogger())
             ->acceptJson()
             ->asJson()
             ->withHeaders(['Authorization' => 'Bearer ' . $token])
