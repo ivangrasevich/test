@@ -26,7 +26,7 @@ final class FcbHeaderDTO extends Data
         return new self(
             requestUUId: (string) Str::uuid(),
             serviceRequestVersion: config('services.fcb.service_version', '1.0'),
-            serviceRequestId: (string) Str::uuid(),
+            serviceRequestId: 'hotPayment',
             apiVersion: config('services.fcb.api_version', '1.0'),
             serviceName: $serviceName,
             channelId: config('services.fcb.channel_id', ''),

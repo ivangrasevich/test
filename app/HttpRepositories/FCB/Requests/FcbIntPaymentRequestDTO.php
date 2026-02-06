@@ -91,13 +91,13 @@ final class FcbIntPaymentRequestDTO extends Data
             'beneficiaryCountry'   => $this->beneficiaryCountry,
             'beneficiarySwiftCode' => $this->beneficiarySwiftCode,
 
-            'chargeOption'     => config('services.fcb.default_charge_option', 'OUR'),
-            'DMS_Index'        => '',
-            'Tres_Ref_Number'  => '',
-            'BRCode'           => config('services.fcb.br_code', 'HEAD'),
+            'chargeOption'     => 'OUR',
+            'DMS_Index'        => null,
+            'Tres_Ref_Number'  => null,
+            'BRCode'           => 'HEAD',
             'exchangeRateCode' => '',
             'remarks1'         => $this->remarks1,
-            'remarks2'         => '',
+            'remarks2'         => null,
             'remit_purpose'    => $this->remitPurpose,
         ];
 

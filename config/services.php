@@ -56,14 +56,8 @@ return [
         'service_version' => env('FCB_SERVICE_VERSION', '10.2'),
         'country_code' => env('FCB_COUNTRY_CODE', 'BW'),
 
-        // Код филиала для платежей
-        'br_code' => env('FCB_BR_CODE', 'HEAD'),
-
         // Дебетовый H2H-счёт Magma (fromAccountNo)
         'debit_account' => env('FCB_DEBIT_ACCOUNT'),
-
-        // Дефолтные значения
-        'default_charge_option' => env('FCB_CHARGE_OPTION', 'OUR'),
     ],
 
     'magma' => [

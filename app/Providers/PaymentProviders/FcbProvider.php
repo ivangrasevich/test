@@ -194,11 +194,10 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $response = $this->fcbRepository->validateAccount($dto);
 
         if (!$response->isSuccess) {
-            $errorMsg = $response->message ?? 'Account validation failed';
-            throw new BusinessException("FCB account validation failed: {$errorMsg}");
+            throw new BusinessException("FCB account validation failed: {$response->message}");
         }
 
-        if ($response->accountStatus !== null && strtolower($response->accountStatus) !== 'active') {
+        if ($response->accountStatus !== null && $response->accountStatus !== '' && strtoupper($response->accountStatus) !== 'A') {
             throw new BusinessException("FCB: Account is not active (status: {$response->accountStatus})");
         }
     }
