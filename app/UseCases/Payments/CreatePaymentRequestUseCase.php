@@ -84,7 +84,7 @@ class CreatePaymentRequestUseCase
         $magma->payee_second_name = $payee->second_name;
         $magma->payee_bank_country = $payee->bank_country;
         $magma->payee_profile_type = $payee->profile_type;
-        $magma->payee_account_holder = $payee->account_holder;
+        $magma->payee_account_holder = $payee->name; //name тк от магмы холдер идет не полный
         $magma->payee_account_number = $payee->account_number;
         $magma->payee_beneficiary_id = $payee->beneficiary_id;
         $magma->payee_account_holder_2 = $payee->account_holder_2;

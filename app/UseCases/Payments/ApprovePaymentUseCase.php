@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 
 class ApprovePaymentUseCase
@@ -69,6 +70,15 @@ class ApprovePaymentUseCase
             throw new RuntimeException('Payment currency is required.');
         }
 
+        $beneficiaryCountry = $account->bank_country;
+
+        if ($beneficiaryCountry
+            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+            && empty($payment->payment_reason)
+        ) {
+            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
+        }
+
         $magma = $payment->magmaPaymentRequest;
 
         // Получаем провайдера для этого платежа
@@ -82,10 +92,6 @@ class ApprovePaymentUseCase
         try {
             $externalPaymentId = $provider->createPayment($payment, $magma);
 
-            if (empty($externalPaymentId)) {
-                throw new RuntimeException('Empty external payment id returned from bank.');
-            }
-
             $payment->external_payment_id = $externalPaymentId;
             $payment->status = PaymentStatusEnum::CREATED_IN_BANK->value;
             $payment->save();
@@ -95,10 +101,10 @@ class ApprovePaymentUseCase
         } catch (Throwable $e) {
             $this->logMagmaError($magma, $e);
 
-            $payment->status = PaymentStatusEnum::FAILED->value;
+            $payment->status = PaymentStatusEnum::BANK_ERROR->value;
             $payment->save();
 
-            $magma->status = PaymentStatusEnum::FAILED->value;
+            $magma->status = PaymentStatusEnum::BANK_ERROR->value;
             $magma->save();
 
             throw $e;
@@ -118,3 +124,4 @@ class ApprovePaymentUseCase
         $magma->save();
     }
 }
+

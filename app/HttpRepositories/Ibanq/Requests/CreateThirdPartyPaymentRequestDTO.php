@@ -13,7 +13,7 @@ final class CreateThirdPartyPaymentRequestDTO extends Data
         public float $amount,
         public string $currency,
         public string $reference,
-
+        public ?PurposeOfPaymentDTO $purposeOfPayment,
         public string $ultimateDebtorName,
         public string $ultimateDebtorStreetName,
         public string $ultimateDebtorCity,

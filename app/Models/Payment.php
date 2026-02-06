@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string $provider
  *
  * @property string $full_reference
+ * @property string|null $payment_reason
  *
  * @property string $status
  * @property string|null $bank_status
@@ -60,6 +61,7 @@ class Payment extends Model
         'provider',
 
         'full_reference',
+        'payment_reason',
 
         'status',
         'bank_status',

@@ -67,7 +67,7 @@ return [
     ],
 
     'magma' => [
-        'access_key' => env('IBANQ_USERNAME'),
+        'access_key' => env('MAGMA_ACCESS_KEY'),
     ],
 
     'gate' => [

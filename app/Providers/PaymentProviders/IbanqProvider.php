@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Providers\PaymentProviders;
 
+use RuntimeException;
 use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
 use App\Contracts\PaymentProviderInterface;
 use App\DTOs\Payment\PreparedPaymentContext;
 use App\HttpRepositories\Ibanq\Responses\IbanqAddressDTO;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
+use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
@@ -128,7 +131,7 @@ final readonly class IbanqProvider implements PaymentProviderInterface
     ): string {
         $beneficiaryId = $beneficiary->beneficiary_id;
         if ($beneficiaryId === null) {
-            throw new \RuntimeException('Beneficiary is not synced with Ibanq');
+            throw new RuntimeException('Beneficiary is not synced with Ibanq');
         }
 
         $dto = new CreateBeneficiaryAccountRequestDTO(
@@ -147,17 +150,33 @@ final readonly class IbanqProvider implements PaymentProviderInterface
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string
     {
         $account = $payment->beneficiaryAccount;
-        if ($account === null) {
-            throw new \RuntimeException('Beneficiary account is not attached to payment.');
+        if ($account === null || $account->account_id === null) {
+            throw new RuntimeException('Beneficiary account is not attached to payment.');
+        }
+        $beneficiaryCountry = $account->bank_country;
+
+        if ($beneficiaryCountry
+            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+            && empty($payment->payment_reason)
+        ) {
+            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
         }
 
         $amountForIfx = $payment->amount / 100;
+        $purposeOfPayment = null;
+
+        if (!empty($payment->payment_reason)) {
+            $purposeOfPayment = new PurposeOfPaymentDTO(
+                purposeCode: $payment->payment_reason
+            );
+        }
 
         $dto = new CreateThirdPartyPaymentRequestDTO(
             beneficiaryAccountId: $account->account_id,
             amount: $amountForIfx,
             currency: $payment->currency,
             reference: $payment->full_reference,
+            purposeOfPayment: $purposeOfPayment,
             ultimateDebtorName: $magma->payer_name,
             ultimateDebtorStreetName: $magma->payer_address_street,
             ultimateDebtorCity: $magma->payer_address_city,
