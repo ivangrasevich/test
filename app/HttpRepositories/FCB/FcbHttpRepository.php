@@ -20,13 +20,12 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
     /**
      * Account Validation endpoint.
      */
-    private const string ENDPOINT_ACCOUNT_VALIDATION = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow#Index';
+    private const string ENDPOINT_ACCOUNT_VALIDATION = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow%23Index';
 
     /**
      * INT Payment endpoint.
      */
-    private const string ENDPOINT_INT_PAYMENT = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow#Index';
-
+    private const string ENDPOINT_INT_PAYMENT = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow%23Index';
     /**
      * Валидация банковского счёта.
      */
