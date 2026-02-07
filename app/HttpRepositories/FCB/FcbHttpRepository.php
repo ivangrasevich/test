@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\HttpRepositories\FCB;
 
+use App\Http\Middleware\OutgoingHttpApiLogger;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use App\Exceptions\BusinessException;
@@ -77,6 +78,7 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         $config = config('services.fcb');
 
         return Http::baseUrl($config['base_url'])
+            ->withMiddleware(new OutgoingHttpApiLogger())
             ->acceptJson()
             ->asJson()
             ->connectTimeout(30)
