@@ -11,16 +11,13 @@ use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
-use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
-use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
+use App\Services\PaymentProviderFactory;
 
 class ApprovePaymentUseCase
 {
     public function __construct(
-        private IbanqHttpRepositoryInterface $ibanq,
-    )
-    {
+        private PaymentProviderFactory $providerFactory,
+    ) {
     }
 
     /**
@@ -41,7 +38,7 @@ class ApprovePaymentUseCase
         }
 
         if (!empty($payment->external_payment_id)) {
-            throw new RuntimeException('Payment already exists in IFX.');
+            throw new RuntimeException('Payment already exists in bank.');
         }
 
         $account = $payment->beneficiaryAccount;
@@ -55,14 +52,14 @@ class ApprovePaymentUseCase
             $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
             empty($beneficiary->beneficiary_id)
         ) {
-            throw new RuntimeException('Beneficiary is not synced with IFX.');
+            throw new RuntimeException('Beneficiary is not synced with bank.');
         }
 
         if (
             $account->status !== SyncStatusEnum::SYNCED->value ||
             empty($account->account_id)
         ) {
-            throw new RuntimeException('Beneficiary account is not synced with IFX.');
+            throw new RuntimeException('Beneficiary account is not synced with bank.');
         }
 
         if ($payment->amount <= 0) {
@@ -73,54 +70,29 @@ class ApprovePaymentUseCase
             throw new RuntimeException('Payment currency is required.');
         }
 
+        $beneficiaryCountry = $account->bank_country;
+
+        if ($beneficiaryCountry
+            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+            && empty($payment->payment_reason)
+        ) {
+            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
+        }
+
         $magma = $payment->magmaPaymentRequest;
 
+        // Получаем провайдера для этого платежа
+        $provider = $this->providerFactory->forPayment($payment->provider);
+
+        $payment->status = PaymentStatusEnum::APPROVED->value;
+        $payment->approved_by_id = $approvedByUserId;
+        $payment->approved_at = now();
+        $payment->save();
+
         try {
-            $beneficiaryCountry = $account->bank_country;
+            $externalPaymentId = $provider->createPayment($payment, $magma);
 
-            if ($beneficiaryCountry
-                && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
-                && empty($payment->payment_reason)
-            ) {
-                throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
-            }
-
-            $payment->status = PaymentStatusEnum::APPROVED->value;
-            $payment->approved_by_id = $approvedByUserId;
-            $payment->approved_at = now();
-            $payment->save();
-
-            $amountForIfx = $payment->amount / 100;
-
-            $purposeOfPayment = null;
-
-            if (!empty($payment->payment_reason)) {
-                $purposeOfPayment = new PurposeOfPaymentDTO(
-                    purposeCode: $payment->payment_reason
-                );
-            }
-
-            $dto = new CreateThirdPartyPaymentRequestDTO(
-                beneficiaryAccountId: $account->account_id,
-                amount: $amountForIfx,
-                currency: $payment->currency,
-                reference: $payment->full_reference,
-                purposeOfPayment: $purposeOfPayment,
-                ultimateDebtorName: $magma->payer_name,
-                ultimateDebtorStreetName: $magma->payer_address_street,
-                ultimateDebtorCity: $magma->payer_address_city,
-                ultimateDebtorCountry: $magma->payer_address_country,
-                ultimateDebtorPostCode: $magma->payer_address_post_code,
-                ultimateDebtorIdentificationNumber: $magma->payer_business_profile_id,
-            );
-
-            $ifxPaymentId = $this->ibanq->createThirdPartyPayment($dto);
-
-            if (empty($ifxPaymentId)) {
-                throw new RuntimeException('Empty IFX payment id returned.');
-            }
-
-            $payment->external_payment_id = $ifxPaymentId;
+            $payment->external_payment_id = $externalPaymentId;
             $payment->status = PaymentStatusEnum::CREATED_IN_BANK->value;
             $payment->save();
 

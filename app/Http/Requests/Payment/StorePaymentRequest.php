@@ -21,6 +21,7 @@ class StorePaymentRequest extends FormRequest
             'data.unique_reference' => ['required', 'string', 'max:16'],
             'data.amount' => ['required', 'numeric'],
             'data.currency' => ['required', 'string', 'max:32'],
+            'data.provider' => ['required', 'string', 'in:ibanq,fcb'],
 
             'data.full_reference' => ['required', 'string', 'max:1024'],
             'data.created_at' => ['nullable', 'date'],

@@ -10,13 +10,13 @@ use App\Models\Beneficiary;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAddress;
 use Illuminate\Support\Facades\DB;
+use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\UpdateBeneficiaryDataDTO;
-use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 
 class UpdateBeneficiaryDataUseCase
 {
     public function __construct(
-        private IbanqHttpRepositoryInterface $ibanq,
+        private PaymentProviderFactory $providerFactory,
     ) {
     }
 
@@ -44,10 +44,13 @@ class UpdateBeneficiaryDataUseCase
             ]);
         }
 
+        // Получаем провайдера для этого платежа
+        $provider = $this->providerFactory->forPayment($payment->provider);
+
         /** @var BeneficiaryAddress $address */
         $originalStatus = $payment->status;
 
-        DB::transaction(function () use ($payment, $beneficiary, $address, $dto, $originalStatus): void {
+        DB::transaction(function () use ($payment, $beneficiary, $address, $dto, $originalStatus, $provider): void {
             $payment->status = PaymentStatusEnum::PREPARING->value;
             $payment->save();
 
@@ -65,7 +68,7 @@ class UpdateBeneficiaryDataUseCase
                 $payload = $this->buildBeneficiaryUpdatePayload($beneficiary, $address);
 
                 if (!empty($payload)) {
-                    $this->ibanq->updateBeneficiary(
+                    $provider->updateBeneficiary(
                         $beneficiary->beneficiary_id,
                         $payload
                     );

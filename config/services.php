@@ -46,6 +46,27 @@ return [
         'client_secret' => env('IBANQ_CLIENT_SECRET'),
     ],
 
+    'fcb' => [
+        // Базовый URL API FCB (MAGMAH2H)
+        'base_url' => env('FCB_BASE_URL'),
+
+        // Дебетовые H2H-счета Magma по валютам (fromAccountNo)
+        // Счета предоставлены банком для каждой валюты
+        'debit_accounts' => [
+            'ZAR' => env('FCB_DEBIT_ACCOUNT_ZAR', '0004703028550'),
+            'EUR' => env('FCB_DEBIT_ACCOUNT_EUR', '0004703028567'),
+            'USD' => env('FCB_DEBIT_ACCOUNT_USD', '0004703028543'),
+            'GBP' => env('FCB_DEBIT_ACCOUNT_GBP', '0004703028574'),
+            // Альтернативные счета (резервные)
+            'USD_ALT' => env('FCB_DEBIT_ACCOUNT_USD_ALT', '0004703030485'),
+            'EUR_ALT' => env('FCB_DEBIT_ACCOUNT_EUR_ALT', '0004703030492'),
+        ],
+
+        // Дебетовый H2H-счёт по умолчанию (для обратной совместимости)
+        // @deprecated Используйте debit_accounts[CURRENCY] вместо этого
+        'debit_account' => env('FCB_DEBIT_ACCOUNT'),
+    ],
+
     'magma' => [
         'access_key' => env('MAGMA_ACCESS_KEY'),
     ],

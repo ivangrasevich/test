@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\UseCases\Payments;
@@ -38,6 +39,7 @@ class CreatePaymentRequestUseCase
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
             $payment->type = 'payout';
+            $payment->provider = $dto->provider;
             $payment->full_reference = $dto->full_reference;
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();

@@ -24,11 +24,11 @@ final class PaymentObserver
             return;
         }
 
-        $payment->loadMissing('magmaPaymentRequest');
-        app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(NotifyPaymentStatusRequestDTO::from([
-            'transaction_id'     => $payment->magmaPaymentRequest->transaction_id,
-            'status'            => $payment->status,
-            'origin'            => $payment->magmaPaymentRequest->origin,
-        ]));
+//        $payment->loadMissing('magmaPaymentRequest');
+//        app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(NotifyPaymentStatusRequestDTO::from([
+//            'transaction_id'     => $payment->magmaPaymentRequest->transaction_id,
+//            'status'            => $payment->status,
+//            'origin'            => $payment->magmaPaymentRequest->origin,
+//        ]));
     }
 }
