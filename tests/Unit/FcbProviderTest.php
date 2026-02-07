@@ -30,14 +30,25 @@ class FcbProviderTest extends TestCase
         parent::setUp();
 
         // Настройка конфигурации FCB для тестов
+        // Per FCB spec: настройки заголовков и счетов
         config([
-            'services.fcb.channel_id' => 'TEST_CHANNEL',
+            'services.fcb.channel_id' => 'MAGMAH2H',
             'services.fcb.api_version' => '1.0',
-            'services.fcb.service_version' => '1.0',
+            'services.fcb.service_version' => '10.2',
             'services.fcb.country_code' => 'BW',
-            'services.fcb.br_code' => 'TEST_BR',
+            'services.fcb.br_code' => 'HEAD',
+            'services.fcb.default_to_branch' => '001',
+            'services.fcb.charge_option' => 'OUR',
+            // Currency-based debit accounts
+            'services.fcb.debit_accounts' => [
+                'ZAR' => '0004703028550',
+                'EUR' => '0004703028567',
+                'USD' => '0004703028543',
+                'GBP' => '0004703028574',
+                'BWP' => 'TEST_BWP_ACCOUNT',
+            ],
+            // Legacy fallback account
             'services.fcb.debit_account' => 'TEST_DEBIT_ACC',
-            'services.fcb.default_charge_option' => 'OUR',
         ]);
 
         $this->mockRepository = Mockery::mock(FcbHttpRepositoryInterface::class);
@@ -96,14 +107,15 @@ class FcbProviderTest extends TestCase
 
         $ctx = $this->createMockContext();
 
+        // Per FCB spec (page 18): accountStatus = "A" означает Active
         $validationResponse = new FcbAccountValidationResponseDTO(
             isSuccess: true,
-            message: null,
-            errorCode: null,
+            message: 'SUCCESS',
+            errorCode: '000',
             accountName: 'Test Account',
             accountCurrencyCode: 'BWP',
             branchId: '001',
-            accountStatus: 'active',
+            accountStatus: 'A', // Active status per FCB spec
         );
 
         $this->mockRepository
@@ -113,7 +125,7 @@ class FcbProviderTest extends TestCase
 
         $result = $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
 
-        $this->assertStringStartsWith('fcb_acc_', $result);
+        $this->assertStringStartsWith('fcb_local_acc_', $result);
     }
 
     public function test_create_beneficiary_account_throws_on_validation_failure(): void
@@ -159,12 +171,43 @@ class FcbProviderTest extends TestCase
 
         $validationResponse = new FcbAccountValidationResponseDTO(
             isSuccess: true,
-            message: null,
-            errorCode: null,
+            message: 'SUCCESS',
+            errorCode: '000',
             accountName: 'Test Account',
             accountCurrencyCode: 'BWP',
             branchId: '001',
-            accountStatus: 'dormant',
+            accountStatus: 'D', // Dormant - not active
+        );
+
+        $this->mockRepository
+            ->shouldReceive('validateAccount')
+            ->once()
+            ->andReturn($validationResponse);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('FCB: Account is not active');
+
+        $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
+    }
+
+    public function test_create_beneficiary_account_throws_when_account_status_empty(): void
+    {
+        $beneficiary = new Beneficiary();
+        $beneficiary->id = 1;
+
+        $account = new BeneficiaryAccount();
+        $account->id = 1;
+
+        $ctx = $this->createMockContext();
+
+        $validationResponse = new FcbAccountValidationResponseDTO(
+            isSuccess: true,
+            message: 'SUCCESS',
+            errorCode: '000',
+            accountName: 'Test Account',
+            accountCurrencyCode: 'BWP',
+            branchId: '001',
+            accountStatus: '', // Empty status - not active
         );
 
         $this->mockRepository

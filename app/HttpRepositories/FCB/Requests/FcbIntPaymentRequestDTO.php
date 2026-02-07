@@ -6,6 +6,12 @@ namespace App\HttpRepositories\FCB\Requests;
 
 use Spatie\LaravelData\Data;
 
+/**
+ * FCB INT Payment Request DTO according to MAGMAH2H specification.
+ *
+ * Per FCB spec (page 10-13): INT Payment for international transfers.
+ * Endpoint: IFSWebServices_D
+ */
 final class FcbIntPaymentRequestDTO extends Data
 {
     public function __construct(
@@ -13,10 +19,12 @@ final class FcbIntPaymentRequestDTO extends Data
 
         // Core transaction fields (BUSINESS)
         public string $transactionNo,
-        public string $toAccountNo,
+        public string $fromAccountNo,  // Debit account (selected by currency)
+        public string $toAccountNo,    // Beneficiary account
         public float $transactionAmount,
-        public string $transactionDate,
+        public string $transactionDate, // Format: "YYYY-MM-DDTHH:mm:ss.sss"
         public string $transactionCurrency,
+        public ?string $toBranch = null,       // Beneficiary branch code (5 chars, required)
 
         // Optional transaction fields
         public ?string $fromBranch = null,
@@ -30,6 +38,9 @@ final class FcbIntPaymentRequestDTO extends Data
         public string $remarks1 = '',
         public string $remitPurpose = '',
 
+        // BRCode - required per FCB spec, configured value
+        public string $brCode = '',
+
         // Optional otherPaymentDetails
         public ?string $purpose = null,
         public ?string $remittanceInfo1 = null,
@@ -41,24 +52,31 @@ final class FcbIntPaymentRequestDTO extends Data
         public ?string $beneficiaryAddr3 = null,
         public ?string $beneficiaryBankCode = null,
         public ?string $beneficiaryBranchCode = null,
+
+        // Additional required fields per FCB spec
+        public ?string $dmsIndex = null,
+        public ?string $tresRefNumber = null,
+        public string $exchangeRateCode = '',
+        public ?string $remarks2 = null,
+        public string $chargeOption = 'OUR',
     ) {}
 
     /**
-     * Формирует payload для HTTP-запроса согласно документации.
+     * Формирует payload для HTTP-запроса согласно документации FCB.
+     *
+     * Per FCB spec (page 10-12): INT Payment request structure.
      */
     public function toRequestPayload(): array
     {
         $data = [
             'transactionNo'       => $this->transactionNo,
-            'transactionTypeCode'=> 'INT',
-
-            'fromAccountNo'       => config('services.fcb.debit_account'),
-
+            'transactionTypeCode' => 'INT',
+            'fromAccountNo'       => $this->fromAccountNo,
             'toAccountNo'         => $this->toAccountNo,
-            'toBranch'            => config('services.fcb.br_code'),
-            'transactionAmount'  => $this->transactionAmount,
-            'transactionDate'    => $this->transactionDate,
-            'transactionCurrency'=> $this->transactionCurrency,
+            'toBranch'            => $this->toBranch,
+            'transactionAmount'   => $this->transactionAmount,
+            'transactionDate'     => $this->transactionDate,
+            'transactionCurrency' => $this->transactionCurrency,
         ];
 
         if ($this->fromBranch !== null) {
@@ -81,24 +99,20 @@ final class FcbIntPaymentRequestDTO extends Data
         ];
     }
 
-    /**
-     * Формирует объект otherPaymentDetails согласно документации.
-     */
     private function buildOtherPaymentDetails(): array
     {
         $details = [
             'beneficiaryName'      => $this->beneficiaryName,
             'beneficiaryCountry'   => $this->beneficiaryCountry,
             'beneficiarySwiftCode' => $this->beneficiarySwiftCode,
-
-            'chargeOption'     => 'OUR',
-            'DMS_Index'        => null,
-            'Tres_Ref_Number'  => null,
-            'BRCode'           => 'HEAD',
-            'exchangeRateCode' => '',
-            'remarks1'         => $this->remarks1,
-            'remarks2'         => null,
-            'remit_purpose'    => $this->remitPurpose,
+            'chargeOption'         => $this->chargeOption,
+            'DMS_Index'            => $this->dmsIndex,
+            'Tres_Ref_Number'      => $this->tresRefNumber,
+            'BRCode'               => $this->brCode,
+            'exchangeRateCode'     => $this->exchangeRateCode,
+            'remarks1'             => $this->remarks1,
+            'remarks2'             => $this->remarks2,
+            'remit_purpose'        => $this->remitPurpose,
         ];
 
         if ($this->purpose !== null) {

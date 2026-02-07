@@ -7,8 +7,19 @@ namespace App\HttpRepositories\FCB\Requests;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\Data;
 
+/**
+ * FCB API Header DTO according to MAGMAH2H specification.
+ *
+ * Header fields are required for all FCB API requests.
+ * Format follows FCB Integration Specification Document v1.0.
+ */
 final class FcbHeaderDTO extends Data
 {
+    public const string SERVICE_REQUEST_ID_ACCOUNT_VALIDATION = 'ACCOUNTVALIDATION';
+    public const string SERVICE_REQUEST_ID_PAYMENT = 'HOTPAYMENT';
+    public const string SERVICE_NAME_INQUIRY = 'INQUIRY';
+    public const string SERVICE_NAME_PAYMENT = 'PAYMENT';
+
     public function __construct(
         public string $requestUUId,
         public string $serviceRequestVersion,
@@ -21,18 +32,73 @@ final class FcbHeaderDTO extends Data
     ) {
     }
 
-    public static function make(string $serviceName): self
+    /**
+     * Create header for Account Validation request.
+     *
+     * Per FCB spec (page 18):
+     * - serviceRequestId: "ACCOUNTVALIDATION"
+     * - serviceName: "INQUIRY"
+     */
+    public static function forAccountValidation(): self
     {
         return new self(
             requestUUId: (string) Str::uuid(),
-            serviceRequestVersion: config('services.fcb.service_version', '1.0'),
-            serviceRequestId: 'hotPayment',
-            apiVersion: config('services.fcb.api_version', '1.0'),
-            serviceName: $serviceName,
-            channelId: config('services.fcb.channel_id', ''),
-            messageDateTime: now()->toIso8601String(),
-            countryCode: config('services.fcb.country_code', 'BW'),
+            serviceRequestVersion: '10.2',
+            serviceRequestId: self::SERVICE_REQUEST_ID_ACCOUNT_VALIDATION,
+            apiVersion: '10.2',
+            serviceName: self::SERVICE_NAME_INQUIRY,
+            channelId: 'MAGMAH2H',
+            messageDateTime: self::formatDateTime(),
+            countryCode: 'BW',
         );
+    }
+
+    /**
+     * Create header for INT Payment request.
+     *
+     * Per FCB spec (page 12):
+     * - serviceRequestId: "HOTPAYMENT"
+     * - serviceName: "PAYMENT"
+     */
+    public static function forPayment(): self
+    {
+        return new self(
+            requestUUId: (string) Str::uuid(),
+            serviceRequestVersion: '10.2',
+            serviceRequestId: self::SERVICE_REQUEST_ID_PAYMENT,
+            apiVersion: '1.0',
+            serviceName: self::SERVICE_NAME_PAYMENT,
+            channelId: 'MAGMAH2H',
+            messageDateTime: self::formatDateTime(),
+            countryCode: 'BW',
+        );
+    }
+
+    /**
+     * Legacy factory method for backwards compatibility.
+     *
+     * @deprecated Use forAccountValidation() or forPayment() instead.
+     */
+    public static function make(string $serviceName): self
+    {
+        if (strtoupper($serviceName) === 'ACCOUNTVALIDATION' || $serviceName === 'AccountValidation') {
+            return self::forAccountValidation();
+        }
+
+        return self::forPayment();
+    }
+
+    /**
+     * Format datetime according to FCB spec: "YYYY-MM-DDTHH:mm:ss.sss".
+     *
+     * Per FCB spec examples (pages 8, 12, 18):
+     * - "2025-09-25T22:02:48.000"
+     * - "2025-06-26T10:05:15.000"
+     * Format includes milliseconds but no timezone suffix.
+     */
+    private static function formatDateTime(): string
+    {
+        return now()->format('Y-m-d\TH:i:s') . '.000';
     }
 
     public function toArray(): array
