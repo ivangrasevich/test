@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use Throwable;
+use GuzzleHttp\Promise\Create;
+use Illuminate\Support\Facades\Log;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -13,7 +17,6 @@ class OutgoingHttpApiLogger
 
     public function __construct(array $hiddenHeaders = [])
     {
-        // Заголовки, которые не нужно логировать
         $this->hiddenHeaders = array_merge(
             ['authorization', 'cookie', 'x-api-key', 'set-cookie', 'access-token'],
             $hiddenHeaders
@@ -30,55 +33,83 @@ class OutgoingHttpApiLogger
 
             return $promise->then(
                 function (ResponseInterface $response) use ($request, $start) {
-                    try {
-                        $durationMs = round((microtime(true) - $start) * 1000);
-                        $level = $response->getStatusCode() >= 400 ? 'ERROR' : 'INFO';
+                    $durationMs = (int) round((microtime(true) - $start) * 1000);
 
-                        $log = [
-                            'timestamp' => now()->toIso8601String(),
-                            'level' => $level,
-                            'duration_ms' => $durationMs,
-                            'request' => [
-                                'method' => $request->getMethod(),
-                                'url' => (string) $request->getUri(),
-                                'headers' => $this->filterHeaders($request->getHeaders()),
-                                'body' => (string) $request->getBody(),
-                            ],
-                            'response' => [
-                                'status' => $response->getStatusCode(),
-                                'headers' => $response->getHeaders(),
-                                'body' => (string) $response->getBody(),
-                            ],
-                        ];
+                    Log::channel('bank_requests')->info('Outgoing HTTP request', [
+                        'timestamp' => now()->toIso8601String(),
+                        'duration_ms' => $durationMs,
 
-                        // Записываем все логи в единый daily файл
-                        $filePath = $this->getFilePath();
-                        file_put_contents(
-                            $filePath,
-                            json_encode($log, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
-                            FILE_APPEND
-                        );
-                    } catch (\Throwable $e) {
-                        // Игнорируем ошибки логирования
-                    }
+                        'request' => [
+                            'method' => $request->getMethod(),
+                            'url' => (string) $request->getUri(),
+                            'headers' => $this->filterHeaders($request->getHeaders()),
+                            'body' => $this->getBody($request->getBody()),
+                        ],
+
+                        'response' => [
+                            'status' => $response->getStatusCode(),
+                            'headers' => $this->filterHeaders($response->getHeaders()),
+                            'body' => $this->getBody($response->getBody()),
+                        ],
+                    ]);
 
                     return $response;
+                },
+
+                function (Throwable $exception) use ($request, $start) {
+                    $durationMs = (int) round((microtime(true) - $start) * 1000);
+
+                    Log::channel('bank_requests')->error('Outgoing HTTP request failed', [
+                        'timestamp' => now()->toIso8601String(),
+                        'duration_ms' => $durationMs,
+
+                        'request' => [
+                            'method' => $request->getMethod(),
+                            'url' => (string) $request->getUri(),
+                            'headers' => $this->filterHeaders($request->getHeaders()),
+                            'body' => $this->getBody($request->getBody()),
+                        ],
+
+                        'error' => [
+                            'class' => get_class($exception),
+                            'message' => $exception->getMessage(),
+                        ],
+                    ]);
+
+                    return Create::rejectionFor($exception);
                 }
             );
         };
     }
 
-    private function getFilePath(): string
-    {
-        $date = now()->format('Y-m-d');
-
-        return storage_path("logs/bank_requests-{$date}.log");
-    }
-
     private function filterHeaders(array $headers): array
     {
         return collect($headers)
-            ->mapWithKeys(fn($v, $k) => [$k => in_array(strtolower($k), $this->hiddenHeaders) ? '***' : $v])
+            ->mapWithKeys(fn ($values, $key) => [
+                $key => in_array(strtolower($key), $this->hiddenHeaders, true)
+                    ? '***'
+                    : $values,
+            ])
             ->toArray();
+    }
+
+    private function getBody(StreamInterface|string|null $stream): ?string
+    {
+        if ($stream === null) {
+            return null;
+        }
+
+        if (is_string($stream)) {
+            return mb_strlen($stream) > 5000
+                ? mb_substr($stream, 0, 5000) . '...[truncated]'
+                : $stream;
+        }
+
+        // StreamInterface
+        $body = (string) $stream;
+
+        return mb_strlen($body) > 5000
+            ? mb_substr($body, 0, 5000) . '...[truncated]'
+            : $body;
     }
 }
