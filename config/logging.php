@@ -112,6 +112,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'bank_requests' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/bank_requests.log'),
+            'level' => 'info',
+            'days' => 14,
+            'replace_placeholders' => true,
+        ],
+
         'syslog' => [
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),
