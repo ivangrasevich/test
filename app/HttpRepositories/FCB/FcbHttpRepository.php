@@ -24,7 +24,7 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
     public function validateAccount(FcbAccountValidationRequestDTO $dto): FcbAccountValidationResponseDTO
     {
         $response = $this->baseRequest()->post(
-            '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow%23Index',
+            '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow%23Index',
             $dto->toRequestPayload());
 
         $this->handleResponseErrors($response);

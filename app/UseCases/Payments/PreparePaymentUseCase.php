@@ -366,9 +366,9 @@ readonly class PreparePaymentUseCase
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx,
     ): BeneficiaryAccount {
-//        if ($account->status === SyncStatusEnum::SYNCED->value && $account->account_id) {
-//            return $account;
-//        }
+        if ($account->status === SyncStatusEnum::SYNCED->value && $account->account_id) {
+            return $account;
+        }
 
         try {
             $remote = $provider->searchBeneficiaryAccount($beneficiary, $ctx);

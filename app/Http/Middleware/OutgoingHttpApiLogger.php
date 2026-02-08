@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Middleware;
@@ -25,10 +26,9 @@ class OutgoingHttpApiLogger
 
     public function __invoke(callable $handler): callable
     {
-        return function (RequestInterface $request, array $options) use ($handler) {
+        return function (RequestInterface $request, array $options) use ($handler): PromiseInterface {
             $start = microtime(true);
 
-            /** @var PromiseInterface $promise */
             $promise = $handler($request, $options);
 
             return $promise->then(
@@ -38,40 +38,35 @@ class OutgoingHttpApiLogger
                     Log::channel('bank_requests')->info('Outgoing HTTP request', [
                         'timestamp' => now()->toIso8601String(),
                         'duration_ms' => $durationMs,
-
                         'request' => [
-                            'method' => $request->getMethod(),
-                            'url' => (string) $request->getUri(),
+                            'method'  => $request->getMethod(),
+                            'url'     => (string) $request->getUri(),
                             'headers' => $this->filterHeaders($request->getHeaders()),
-                            'body' => $this->getBody($request->getBody()),
+                            'body'    => $this->normalizeBody($request->getBody()),
                         ],
-
                         'response' => [
-                            'status' => $response->getStatusCode(),
+                            'status'  => $response->getStatusCode(),
                             'headers' => $this->filterHeaders($response->getHeaders()),
-                            'body' => $this->getBody($response->getBody()),
+                            'body'    => $this->normalizeBody($response->getBody()),
                         ],
                     ]);
 
                     return $response;
                 },
-
                 function (Throwable $exception) use ($request, $start) {
                     $durationMs = (int) round((microtime(true) - $start) * 1000);
 
                     Log::channel('bank_requests')->error('Outgoing HTTP request failed', [
                         'timestamp' => now()->toIso8601String(),
                         'duration_ms' => $durationMs,
-
                         'request' => [
-                            'method' => $request->getMethod(),
-                            'url' => (string) $request->getUri(),
+                            'method'  => $request->getMethod(),
+                            'url'     => (string) $request->getUri(),
                             'headers' => $this->filterHeaders($request->getHeaders()),
-                            'body' => $this->getBody($request->getBody()),
+                            'body'    => $this->normalizeBody($request->getBody()),
                         ],
-
                         'error' => [
-                            'class' => get_class($exception),
+                            'class'   => get_class($exception),
                             'message' => $exception->getMessage(),
                         ],
                     ]);
@@ -93,23 +88,30 @@ class OutgoingHttpApiLogger
             ->toArray();
     }
 
-    private function getBody(StreamInterface|string|null $stream): ?string
+    private function normalizeBody(StreamInterface|string|null $body): ?string
     {
-        if ($stream === null) {
+        if ($body === null) {
             return null;
         }
 
-        if (is_string($stream)) {
-            return mb_strlen($stream) > 5000
-                ? mb_substr($stream, 0, 5000) . '...[truncated]'
-                : $stream;
+        $raw = is_string($body)
+            ? $body
+            : (string) $body;
+
+        $raw = trim($raw);
+
+        $json = json_decode($raw, true);
+        if (json_last_error() === JSON_ERROR_NONE) {
+            $encoded = json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $raw = is_string($encoded) ? $encoded : '';
         }
 
-        // StreamInterface
-        $body = (string) $stream;
+        // Удалим символы перевода строки
+        $raw = str_replace(["\r", "\n"], ' ', $raw);
 
-        return mb_strlen($body) > 5000
-            ? mb_substr($body, 0, 5000) . '...[truncated]'
-            : $body;
+        // Обрежем при необходимости
+        return mb_strlen($raw) > 5000
+            ? mb_substr($raw, 0, 5000) . '...[truncated]'
+            : $raw;
     }
 }
