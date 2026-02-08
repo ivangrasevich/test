@@ -54,10 +54,10 @@ final class FcbIntPaymentRequestDTO extends Data
         public ?string $beneficiaryBranchCode = null,
 
         // Additional required fields per FCB spec
-        public ?string $dmsIndex = null,
-        public ?string $tresRefNumber = null,
+        public ?string $dmsIndex = 'DMS001',
+        public ?string $tresRefNumber = '',
         public string $exchangeRateCode = '',
-        public ?string $remarks2 = null,
+        public ?string $remarks2 = '',
         public string $chargeOption = 'OUR',
     ) {}
 
