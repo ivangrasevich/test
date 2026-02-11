@@ -16,26 +16,41 @@ final readonly class UpdatePaymentStatusUseCase
     ) {
     }
 
-    /**
-     * Обновить статус одного платежа на основе данных из банка.
-     */
     public function execute(Payment $payment): void
     {
+        Log::info('UpdatePaymentStatusUseCase started', [
+            'payment_id' => $payment->id,
+            'current_status' => $payment->status,
+            'current_bank_status' => $payment->bank_status,
+            'external_payment_id' => $payment->external_payment_id,
+            'provider' => $payment->provider,
+        ]);
+
         if (empty($payment->external_payment_id)) {
-            Log::warning('UpdatePaymentStatusUseCase called without external_payment_id', [
+            Log::warning('Payment has no external_payment_id', [
                 'payment_id' => $payment->id,
             ]);
 
             return;
         }
 
-        // Получаем провайдера для этого платежа
         $provider = $this->providerFactory->forPayment($payment->provider);
 
         try {
             $bankStatus = $provider->getPaymentStatus($payment->external_payment_id);
+
+            Log::info('Bank status received', [
+                'payment_id' => $payment->id,
+                'bank_status_from_provider' => $bankStatus,
+            ]);
+
         } catch (Throwable $e) {
-            report($e->getMessage());
+
+            Log::error('Error while fetching bank status', [
+                'payment_id' => $payment->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
 
             return;
         }
@@ -44,16 +59,58 @@ final readonly class UpdatePaymentStatusUseCase
 
         $localStatus = $provider->mapBankStatusToLocal($bankStatus, $payment->status);
 
-        // если статус фактически не изменился — можно ничего не делать
+        Log::info('Mapped bank status to local', [
+            'payment_id' => $payment->id,
+            'bank_status' => $bankStatus,
+            'old_local_status' => $payment->status,
+            'mapped_local_status' => $localStatus,
+        ]);
+
         if ($payment->bank_status === $bankStatus && $payment->status === $localStatus) {
+
+            Log::info('Status unchanged, skipping update', [
+                'payment_id' => $payment->id,
+            ]);
+
             return;
         }
 
         $payment->bank_status = $bankStatus;
         $payment->status = $localStatus;
-        $payment->save();
 
-        $payment->magmaPaymentRequest->status = $localStatus;
-        $payment->magmaPaymentRequest->save();
+        $saved = $payment->save();
+
+        Log::info('Payment save result', [
+            'payment_id' => $payment->id,
+            'saved' => $saved,
+            'new_status' => $payment->status,
+            'new_bank_status' => $payment->bank_status,
+            'dirty_attributes' => $payment->getDirty(),
+        ]);
+
+        if ($payment->magmaPaymentRequest) {
+
+            $oldRequestStatus = $payment->magmaPaymentRequest->status;
+
+            $payment->magmaPaymentRequest->status = $localStatus;
+            $requestSaved = $payment->magmaPaymentRequest->save();
+
+            Log::info('MagmaPaymentRequest updated', [
+                'payment_id' => $payment->id,
+                'magma_request_id' => $payment->magmaPaymentRequest->id,
+                'old_status' => $oldRequestStatus,
+                'new_status' => $localStatus,
+                'saved' => $requestSaved,
+            ]);
+
+        } else {
+            Log::warning('MagmaPaymentRequest relation missing', [
+                'payment_id' => $payment->id,
+            ]);
+        }
+
+        Log::info('UpdatePaymentStatusUseCase finished', [
+            'payment_id' => $payment->id,
+        ]);
     }
 }
