@@ -19,7 +19,7 @@ class SyncPaymentStatusesCommand extends Command
     /**
      * Описание команды.
      */
-    protected $description = 'Sync payment statuses with IFX for payments that have ifx_payment_id but are not in final state.';
+    protected $description = 'Sync payment statuses with bank providers (IBANQ, FCB) for payments that have external_payment_id but are not in final state.';
 
     public function __construct(
         private readonly UpdatePaymentStatusUseCase $updatePaymentStatusFromIfx,
@@ -29,7 +29,7 @@ class SyncPaymentStatusesCommand extends Command
 
     public function handle(): int
     {
-        $this->info('Starting IFX payment status sync...');
+        $this->info('Starting payment status sync...');
         Payment::query()
             ->whereNotNull('external_payment_id')
             ->where('status', PaymentStatusEnum::CREATED_IN_BANK->value)
@@ -41,14 +41,15 @@ class SyncPaymentStatusesCommand extends Command
                         $this->updatePaymentStatusFromIfx->execute($payment);
                     } catch (\Throwable $e) {
                         $this->error(sprintf(
-                            'Failed to sync payment: %s',
+                            'Failed to sync payment #%d: %s',
+                            $payment->id,
                             $e->getMessage()
                         ));
                     }
                 }
             });
 
-        $this->info('IFX payment status sync finished.');
+        $this->info('Payment status sync finished.');
 
         return self::SUCCESS;
     }

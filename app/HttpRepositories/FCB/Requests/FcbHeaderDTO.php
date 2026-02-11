@@ -17,8 +17,10 @@ final class FcbHeaderDTO extends Data
 {
     public const string SERVICE_REQUEST_ID_ACCOUNT_VALIDATION = 'ACCOUNTVALIDATION';
     public const string SERVICE_REQUEST_ID_PAYMENT = 'HOTPAYMENT';
+    public const string SERVICE_REQUEST_ID_TRANSACTION_INQUIRY = 'H2HTRANINQUIRY';
     public const string SERVICE_NAME_INQUIRY = 'INQUIRY';
     public const string SERVICE_NAME_PAYMENT = 'PAYMENT';
+    public const string SERVICE_NAME_TRANSACTION_INQUIRY = 'H2HTRANINQUIRY';
 
     public function __construct(
         public string $requestUUId,
@@ -68,6 +70,29 @@ final class FcbHeaderDTO extends Data
             serviceRequestId: self::SERVICE_REQUEST_ID_PAYMENT,
             apiVersion: '1.0',
             serviceName: self::SERVICE_NAME_PAYMENT,
+            channelId: 'MAGMAH2H',
+            messageDateTime: self::formatDateTime(),
+            countryCode: 'BW',
+        );
+    }
+
+    /**
+     * Create header for H2H Transaction Inquiry request.
+     *
+     * Per FCB spec (page 19-20):
+     * - serviceRequestId: "H2HTRANINQUIRY"
+     * - serviceName: "H2HTRANINQUIRY"
+     * - serviceRequestVersion: "1"
+     * - apiVersion: "1"
+     */
+    public static function forTransactionInquiry(): self
+    {
+        return new self(
+            requestUUId: (string) Str::uuid(),
+            serviceRequestVersion: '1',
+            serviceRequestId: self::SERVICE_REQUEST_ID_TRANSACTION_INQUIRY,
+            apiVersion: '1',
+            serviceName: self::SERVICE_NAME_TRANSACTION_INQUIRY,
             channelId: 'MAGMAH2H',
             messageDateTime: self::formatDateTime(),
             countryCode: 'BW',
