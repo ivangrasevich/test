@@ -59,7 +59,7 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
 
         $this->handleResponseErrors($response);
 
-        return PaymentInquiryResult::from($response->json());
+        return PaymentInquiryResult::fromResponse($response->json());
     }
 
     /**

@@ -18,6 +18,7 @@ use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
 use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
 use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
 use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
+use App\HttpRepositories\FCB\Requests\FcbTransactionInquiryRequestDTO;
 
 final readonly class FcbProvider implements PaymentProviderInterface
 {
@@ -111,9 +112,9 @@ final readonly class FcbProvider implements PaymentProviderInterface
             remitPurpose: $this->extractRemitPurpose($magma->full_reference ?? ''),
             brCode: 'HEAD',
 
-            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 100),
-            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 100),
-            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 100),
+            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 35),
+            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 35),
+            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 35),
 
             chargeOption: 'OUR',
         );
@@ -135,11 +136,38 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * FCB не предоставляет API для проверки статуса платежа.
+     * Получение статуса платежа через FCB H2HTRANINQUIRY API.
+     *
+     * Per FCB spec (page 19-20):
+     * - Success response means payment was found and processed
+     * - Failure response means payment not found or error occurred
      */
     public function getPaymentStatus(string $externalPaymentId): string
     {
-        return PaymentStatusEnum::CREATED_IN_BANK->value;
+        $payment = Payment::query()->where('external_payment_id', $externalPaymentId)->first();
+
+        if (empty($payment)) {
+            throw new BusinessException('FCB: Payment not found');
+        }
+
+        $transactionNo = $this->transactionNo($payment);
+        $account = $this->getFromAccountNo($payment->currency);
+
+        $header = FcbHeaderDTO::forTransactionInquiry();
+
+        $dto = new FcbTransactionInquiryRequestDTO(
+            header: $header,
+            transactionNo: $transactionNo,
+            account: $account,
+        );
+
+        $result = $this->fcbRepository->inquire($dto);
+
+        if ($result->isSuccessful && $result->found) {
+            return 'completed';
+        }
+
+        return 'failed';
     }
 
     /**

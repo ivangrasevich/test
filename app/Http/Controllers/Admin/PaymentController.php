@@ -188,12 +188,15 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
         }
 
+        $userId = (int) Auth::id();
         Payment::query()
             ->whereIn('id', $ids)
             ->where('status', PaymentStatusEnum::ON_REVIEW->value)
-            ->chunkById(100, function ($payments) {
+            ->chunkById(100, function ($payments) use ($userId) {
                 foreach ($payments as $payment) {
                     $payment->status = PaymentStatusEnum::CANCELLED->value;
+                    $payment->approved_by_id = $userId;
+                    $payment->approved_at = now();
                     $payment->save();
                 }
             });
