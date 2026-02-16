@@ -18,13 +18,13 @@ use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
 use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
 use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
 use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
-use App\HttpRepositories\FCB\Requests\FcbTransactionInquiryRequestDTO;
 
 final readonly class FcbProvider implements PaymentProviderInterface
 {
     public function __construct(
         private FcbHttpRepositoryInterface $fcbRepository,
-    ) {
+    )
+    {
     }
 
     public function getProvider(): BankEnum
@@ -55,7 +55,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
     public function searchBeneficiaryAccount(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array {
+    ): ?array
+    {
         return null;
     }
 
@@ -69,7 +70,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx
-    ): string {
+    ): string
+    {
         $accountNumber = $ctx->accountNumber;
 
         if (empty($accountNumber)) {
@@ -144,30 +146,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
      */
     public function getPaymentStatus(string $externalPaymentId): string
     {
-        $payment = Payment::query()->where('external_payment_id', $externalPaymentId)->first();
-
-        if (empty($payment)) {
-            throw new BusinessException('FCB: Payment not found');
-        }
-
-        $transactionNo = $this->transactionNo($payment);
-        $account = $this->getFromAccountNo($payment->currency);
-
-        $header = FcbHeaderDTO::forTransactionInquiry();
-
-        $dto = new FcbTransactionInquiryRequestDTO(
-            header: $header,
-            transactionNo: $transactionNo,
-            account: $account,
-        );
-
-        $result = $this->fcbRepository->inquire($dto);
-
-        if ($result->isSuccessful && $result->found) {
-            return 'completed';
-        }
-
-        return 'failed';
+        return PaymentStatusEnum::APPROVED->value;
     }
 
     /**
@@ -199,7 +178,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
         string $externalBeneficiaryId,
         string $externalAccountId,
         array $payload
-    ): void {
+    ): void
+    {
     }
 
     private function validateAccountInFcb(string $accountId): void
