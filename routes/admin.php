@@ -10,10 +10,22 @@ use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\VariableController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\TranslatorController;
+use App\Http\Controllers\Admin\TwoFactorSettingsController;
+use App\Http\Controllers\Admin\TwoFactorChallengeController;
 
 Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
 
+    // 2FA Setup — auth required but NO 2fa.verified (to avoid redirect loop)
     Route::middleware(['auth:web'])->group(function () {
+        Route::prefix('two-factor')->name('two-factor.')->group(function () {
+            Route::get('setup', [TwoFactorSettingsController::class, 'index'])->name('setup');
+            Route::post('enable', [TwoFactorSettingsController::class, 'enable'])->name('enable');
+            Route::post('confirm', [TwoFactorSettingsController::class, 'confirm'])->name('confirm');
+        });
+    });
+
+    // Protected admin routes — require auth + 2FA verification
+    Route::middleware(['auth:web', '2fa.verified'])->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('home');
         Route::resource('roles', RoleController::class);
         Route::resource('wallet', WalletController::class);
@@ -35,10 +47,21 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove')->middleware('can:payments_approve');
             Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel')->middleware('can:payments_cancel');
         });
+
+        // 2FA Settings (inside fully protected area)
+        Route::prefix('two-factor')->name('two-factor.')->group(function () {
+            Route::get('/', [TwoFactorSettingsController::class, 'index'])->name('settings');
+            Route::delete('disable', [TwoFactorSettingsController::class, 'disable'])->name('disable');
+            Route::post('recovery-codes', [TwoFactorSettingsController::class, 'regenerateRecoveryCodes'])->name('recovery-codes');
+        });
     });
 
-Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('login', [AuthController::class, 'login']);
-Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+    // Guest auth routes
+    Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
+    // 2FA Challenge (guest — user not yet fully logged in)
+    Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
+    Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->name('two-factor.challenge.store')->middleware('throttle:two-factor');
 });
