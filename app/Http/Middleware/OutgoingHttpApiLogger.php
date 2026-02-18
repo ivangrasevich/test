@@ -56,7 +56,7 @@ class OutgoingHttpApiLogger
                 function (Throwable $exception) use ($request, $start) {
                     $durationMs = (int) round((microtime(true) - $start) * 1000);
 
-                    Log::channel('bank_requests')->info('Outgoing HTTP request failed', [
+                    Log::channel('bank_requests')->error('Outgoing HTTP request failed', [
                         'timestamp' => now()->toIso8601String(),
                         'duration_ms' => $durationMs,
                         'request' => [
