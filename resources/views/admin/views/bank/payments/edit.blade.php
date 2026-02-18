@@ -129,7 +129,7 @@
 
                                 <div class="item">
                                     <div class="k">DebtorIdentificationNumber</div>
-                                    <div class="v">{{ $debtorInn }}</div>
+                                    <div class="v">{{ $payerIban }}</div>
                                 </div>
 
                                 <div class="item">
