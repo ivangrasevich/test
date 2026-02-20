@@ -5,6 +5,6 @@ return [
     'countries_requiring_payment_reason' => [
         'AE', // United Arab Emirates
          'CN', // China
-        // 'IN',
+         'HK', // Hong Kong
     ],
 ];
