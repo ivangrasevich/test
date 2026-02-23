@@ -67,5 +67,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'gate.key' => CheckGateAccessKey::class,
         'api.logger' => Middleware\IncomingHttpApiLogger::class,
+        '2fa.verified' => Middleware\EnsureTwoFactorChallengePassed::class,
     ];
 }

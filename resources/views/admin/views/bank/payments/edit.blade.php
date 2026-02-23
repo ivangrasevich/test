@@ -95,7 +95,7 @@
                         $ifxReference = $payment->full_reference ?? '—';
 
                         $debtorName    = $magma?->payer_name ?? '—';
-                        $debtorInn     = $magma?->payer_business_profile_id ?? '—';
+                        $payerIban     = $magma?->payer_iban ?? '—';
                         $debtorStreet  = $magma?->payer_address_street ?? '—';
                         $debtorCity    = $magma?->payer_address_city ?? '—';
                         $debtorPost    = $magma?->payer_address_post_code ?? '—';
@@ -129,7 +129,7 @@
 
                                 <div class="item">
                                     <div class="k">DebtorIdentificationNumber</div>
-                                    <div class="v">{{ $debtorInn }}</div>
+                                    <div class="v">{{ $payerIban }}</div>
                                 </div>
 
                                 <div class="item">
