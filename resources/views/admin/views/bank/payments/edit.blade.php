@@ -88,11 +88,10 @@
 
                 <div class="card-body">
                     @php
-                        $amountForIfx = number_format($payment->amount / 100, 2, '.', ' ');
+                        $amount = number_format($payment->amount / 100, 2, '.', ' ');
 
-                        $ifxBeneficiaryAccountId = $beneficiaryAccount?->account_id ?? '—';
-                        $ifxCurrency  = $payment->currency ?? '—';
-                        $ifxReference = $payment->full_reference ?? '—';
+                        $beneficiaryAccountId = $beneficiaryAccount?->account_id ?? '—';
+                        $currency  = $payment->currency ?? '—';
 
                         $debtorName    = $magma?->payer_name ?? '—';
                         $payerIban     = $magma?->payer_iban ?? '—';
@@ -107,12 +106,12 @@
                             <div class="col-md-6">
                                 <div class="item">
                                     <div class="k">BeneficiaryAccountId</div>
-                                    <div class="v">{{ $ifxBeneficiaryAccountId }}</div>
+                                    <div class="v">{{ $beneficiaryAccountId }}</div>
                                 </div>
 
                                 <div class="item">
                                     <div class="k">Amount / Currency</div>
-                                    <div class="v">{{ $amountForIfx }} {{ $ifxCurrency }}</div>
+                                    <div class="v">{{ $amount }} {{ $currency }}</div>
                                 </div>
 
                                 <div class="item">
@@ -323,7 +322,7 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary" data-loading-text="Syncing...">
-                            Update beneficiary &amp; sync IFX
+                            Update beneficiary &amp; sync
                         </button>
                     </form>
                 </div>
@@ -530,7 +529,7 @@
                                 Current status: <strong>{{ $payment->status }}</strong>
                             </p>
                             <small class="text-muted">
-                                Payment can be sent to IFX only in <strong>on_review</strong> statuses.
+                                Payment can be sent to bank only in <strong>on_review</strong> statuses.
                             </small>
                         </div>
 
@@ -551,7 +550,7 @@
                             <button type="button"
                                     class="btn btn-secondary"
                                     disabled
-                                    title="Payment cannot be sent to IFX in this status">
+                                    title="Payment cannot be sent to Bank in this status">
                                 Approve and send to Bank
                             </button>
                         @endif
