@@ -10,7 +10,7 @@ final class PaymentPayerData extends Data
     public function __construct(
         public string $name,
 
-        public ?string $iban,
+        public string $iban,
         public ?string $bank_name,
         public ?string $sort_code,
         public ?string $wallet_id,
