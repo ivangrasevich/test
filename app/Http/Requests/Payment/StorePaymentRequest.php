@@ -52,7 +52,14 @@ class StorePaymentRequest extends FormRequest
             'data.payee' => ['required', 'array'],
             'data.payee.inn' => ['nullable', 'string', 'max:32'],
             'data.payee.iban' => ['nullable', 'string', 'max:34', 'required_without:data.payee.account_number', ],
-            'data.payee.account_number' => ['nullable', 'string', 'max:255', 'required_without:data.payee.iban'],
+            'data.payee.account_number' => [
+                'nullable',
+                'string',
+                'max:255',
+                'required_without:data.payee.iban',
+                'required_if:data.provider,fcb',
+            ],
+
             'data.payee.name' => ['required', 'string', 'max:255', ],
 
             'data.payee.address' => ['required', 'array'],
