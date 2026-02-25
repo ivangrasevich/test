@@ -1,5 +1,5 @@
 @php
-    use App\Enums\PaymentStatusEnum;use App\Models\Payment;
+    use App\Enums\BankEnum;use App\Enums\PaymentStatusEnum;use App\Models\Payment;
 
     /** @var Payment $payment */
     $magma              = $payment->magmaPaymentRequest;
@@ -348,6 +348,18 @@
 
                     <p><strong>Default reference:</strong> {{ $beneficiaryAccount?->default_reference ?? '—' }}</p>
                     <p><strong>Status:</strong> {{ $beneficiaryAccount?->status ?? '—' }}</p>
+
+                    @if($payment->status === PaymentStatusEnum::BANK_ERROR->value && $payment->provider === BankEnum::FCB->value)
+                        <hr>
+                        <form action="{{ route('admin.payments.retryValidation', $payment) }}" method="POST" data-loading-form>
+                            @csrf
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    data-loading-text="Validating...">
+                                Retry Validation
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
 

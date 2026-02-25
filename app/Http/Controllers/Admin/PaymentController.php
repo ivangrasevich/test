@@ -19,6 +19,7 @@ use Illuminate\Contracts\Foundation\Application;
 use App\DTOs\Payment\UpdateBeneficiaryAccountDataDTO;
 use App\Http\Requests\Payment\UpdateBeneficiaryRequest;
 use App\UseCases\Payments\UpdateBeneficiaryDataUseCase;
+use App\UseCases\Payments\RetryAccountValidationUseCase;
 use App\Http\Requests\Payment\UpdateBeneficiaryAccountRequest;
 
 final class PaymentController extends Controller
@@ -142,6 +143,24 @@ final class PaymentController extends Controller
         }
 
         return redirect()->route('admin.payments.edit', $payment);
+    }
+
+    public function retryValidation(
+        Payment $payment,
+        RetryAccountValidationUseCase $useCase
+    ): RedirectResponse
+    {
+        try {
+            $useCase->execute($payment);
+        } catch (Throwable $e) {
+            return redirect()
+                ->route('admin.payments.edit', $payment)
+                ->withErrors(['general' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.payments.edit', $payment)
+            ->with('success', 'Account validation passed. Payment moved to ON_REVIEW.');
     }
 
     public function bulkApprove(Request $request, ApprovePaymentUseCase $useCase): RedirectResponse

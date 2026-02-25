@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\UseCases\Payments;
 
 use Throwable;
+use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
 use App\Enums\SyncStatusEnum;
@@ -92,10 +93,16 @@ readonly class PreparePaymentUseCase
             $payment->save();
 
         } catch (Throwable $e) {
-            $payment->status = PaymentStatusEnum::FAILED->value;
+            $isBankError = $payment->provider === BankEnum::FCB->value;
+
+            $status = $isBankError
+                ? PaymentStatusEnum::BANK_ERROR
+                : PaymentStatusEnum::FAILED;
+
+            $payment->status = $status->value;
             $payment->save();
 
-            $magma->status = PaymentStatusEnum::FAILED->value;
+            $magma->status = $status->value;
             $magma->save();
 
             throw $e;

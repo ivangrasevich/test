@@ -44,6 +44,9 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             Route::put('{payment}/beneficiary', [PaymentController::class, 'updateBeneficiary'])
                 ->name('beneficiary_account.update')->middleware('can:payments_update');
 
+            Route::post('{payment}/retry-validation', [PaymentController::class, 'retryValidation'])
+                ->name('retryValidation')->middleware('can:payments_update');
+
             Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove')->middleware('can:payments_approve');
             Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel')->middleware('can:payments_cancel');
         });
