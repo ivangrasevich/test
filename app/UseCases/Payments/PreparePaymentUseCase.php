@@ -105,7 +105,7 @@ readonly class PreparePaymentUseCase
             $magma->status = $status->value;
             $magma->save();
 
-            throw $e;
+             report($e);
         }
     }
 
