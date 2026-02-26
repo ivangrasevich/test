@@ -99,6 +99,18 @@ readonly class PreparePaymentUseCase
                 ? PaymentStatusEnum::BANK_ERROR
                 : PaymentStatusEnum::FAILED;
 
+            if ($isBankError && isset($beneficiary, $ctx)) {
+                $failedAccount = BeneficiaryAccount::query()
+                    ->where('beneficiary_id', $beneficiary->id)
+                    ->where('currency', $ctx->currency)
+                    ->latest()
+                    ->first();
+
+                if ($failedAccount) {
+                    $payment->beneficiary_account_id = $failedAccount->id;
+                }
+            }
+
             $payment->status = $status->value;
             $payment->save();
 
