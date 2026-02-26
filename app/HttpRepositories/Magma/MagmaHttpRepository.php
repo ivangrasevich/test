@@ -5,6 +5,7 @@ namespace App\HttpRepositories\Magma;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\PendingRequest;
+use App\Http\Middleware\OutgoingHttpApiLogger;
 use App\HttpRepositories\Magma\Requests\NotifyPaymentStatusRequestDTO;
 
 class MagmaHttpRepository implements MagmaHttpRepositoryInterface
@@ -17,6 +18,7 @@ class MagmaHttpRepository implements MagmaHttpRepositoryInterface
     private function baseRequest(string $origin): PendingRequest
     {
         return Http::baseUrl($origin)
+            ->withMiddleware(new OutgoingHttpApiLogger())
             ->withHeaders(['Access-Token' => config('services.magma.access_key')])
             ->connectTimeout(10)
             ->timeout(10);

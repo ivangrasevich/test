@@ -19,6 +19,7 @@ use Illuminate\Contracts\Foundation\Application;
 use App\DTOs\Payment\UpdateBeneficiaryAccountDataDTO;
 use App\Http\Requests\Payment\UpdateBeneficiaryRequest;
 use App\UseCases\Payments\UpdateBeneficiaryDataUseCase;
+use App\UseCases\Payments\RetryAccountValidationUseCase;
 use App\Http\Requests\Payment\UpdateBeneficiaryAccountRequest;
 
 final class PaymentController extends Controller
@@ -110,18 +111,25 @@ final class PaymentController extends Controller
         return redirect()->route('admin.payments.edit', $payment);
     }
 
-    public function updateBeneficiaryAccount(
+    public function updatePaymentData(
         UpdateBeneficiaryAccountRequest $request,
         Payment $payment,
         UpdatePaymentUseCase $useCase
     ): RedirectResponse
     {
-        if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-            $this->notify()->addError('Allowed to change only on on_review status.');
+        $allowedStatuses = [
+            PaymentStatusEnum::ON_REVIEW->value,
+            PaymentStatusEnum::BANK_ERROR->value,
+        ];
+
+        if (!in_array($payment->status, $allowedStatuses, true)) {
+            $this->notify()->addError('Changes are allowed only for payments on review or with a bank error.');
 
             return redirect()
                 ->route('admin.payments.edit', $payment)
-                ->withErrors(['general' => 'Allowed to change only on on_review status.']);
+                ->withErrors([
+                    'general' => 'Changes are allowed only for payments on review or with a bank error.',
+                ]);
         }
 
         try {
@@ -135,6 +143,24 @@ final class PaymentController extends Controller
         }
 
         return redirect()->route('admin.payments.edit', $payment);
+    }
+
+    public function retryValidation(
+        Payment $payment,
+        RetryAccountValidationUseCase $useCase
+    ): RedirectResponse
+    {
+        try {
+            $useCase->execute($payment);
+        } catch (Throwable $e) {
+            return redirect()
+                ->route('admin.payments.edit', $payment)
+                ->withErrors(['general' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.payments.edit', $payment)
+            ->with('success', 'Account validation passed. Payment moved to ON_REVIEW.');
     }
 
     public function bulkApprove(Request $request, ApprovePaymentUseCase $useCase): RedirectResponse
@@ -181,12 +207,15 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
         }
 
+        $userId = (int) Auth::id();
         Payment::query()
             ->whereIn('id', $ids)
             ->where('status', PaymentStatusEnum::ON_REVIEW->value)
-            ->chunkById(100, function ($payments) {
+            ->chunkById(100, function ($payments) use ($userId) {
                 foreach ($payments as $payment) {
                     $payment->status = PaymentStatusEnum::CANCELLED->value;
+                    $payment->approved_by_id = $userId;
+                    $payment->approved_at = now();
                     $payment->save();
                 }
             });

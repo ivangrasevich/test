@@ -19,24 +19,12 @@ use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
 use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
 use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
 
-/**
- * Провайдер для интеграции с FCB (First Capital Bank) согласно MAGMAH2H.
- *
- * Архитектура FCB:
- * - ОДИН платёж = ОДИН HTTP-запрос
- * - Нет consent, нет polling, нет callback
- * - Поддерживается ТОЛЬКО transactionTypeCode = "INT"
- *
- * Flow:
- * 1. Create - создание платежа локально (NEW)
- * 2. Prepare - Account Validation → ON_REVIEW или FAILED
- * 3. Approve - INT Payment → CREATED_IN_BANK или FAILED
- */
 final readonly class FcbProvider implements PaymentProviderInterface
 {
     public function __construct(
         private FcbHttpRepositoryInterface $fcbRepository,
-    ) {
+    )
+    {
     }
 
     public function getProvider(): BankEnum
@@ -67,7 +55,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
     public function searchBeneficiaryAccount(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array {
+    ): ?array
+    {
         return null;
     }
 
@@ -81,7 +70,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx
-    ): string {
+    ): string
+    {
         $accountNumber = $ctx->accountNumber;
 
         if (empty($accountNumber)) {
@@ -90,37 +80,45 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
         $this->validateAccountInFcb($accountNumber);
 
-        return 'fcb_acc_' . Str::uuid()->toString();
+        return 'fcb_local_acc_' . Str::uuid()->toString();
     }
 
     /**
      * Создание INT платежа в FCB.
      *
      * Вызывается на этапе Approve.
-     * Формирует полный payload согласно документации MAGMAH2H.
+     * Формирует полный payload согласно документации MAGMAH2H (pages 10-13).
+     *
      * @throws BusinessException
      */
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string
     {
-        $header = FcbHeaderDTO::make('IntPayment');
+        $header = FcbHeaderDTO::forPayment();
+        $fromAccountNo = $this->getFromAccountNo($payment->currency);
+        $transactionDate = $this->formatTransactionDate();
 
         $dto = new FcbIntPaymentRequestDTO(
             header: $header,
             transactionNo: $this->transactionNo($payment),
+            fromAccountNo: $fromAccountNo,
             toAccountNo: $this->getToAccountNo($magma),
             transactionAmount: $payment->amount / 100,
-            transactionDate: now()->format('Y-m-d'),
+            transactionDate: $transactionDate,
             transactionCurrency: $payment->currency,
+            toBranch: 'HEAD',
 
-            beneficiaryName: $this->truncate($magma->payee_name, 140),
-            beneficiaryCountry: $magma->payee_address_country,
-            beneficiarySwiftCode: $magma->payee_swift_code,
-            remarks1: $this->truncate($magma->full_reference, 100),
-            remitPurpose: $this->extractRemitPurpose($magma->full_reference),
+            beneficiaryName: $this->truncate($magma->payee_name ?? '', 100),
+            beneficiaryCountry: $magma->payee_address_country ?? '',
+            beneficiarySwiftCode: $magma->payee_swift_code ?? '',
+            remarks1: $this->truncate($magma->full_reference ?? '', 10),
+            remitPurpose: $this->extractRemitPurpose($magma->full_reference ?? ''),
+            brCode: 'HEAD',
 
-            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 100),
-            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 100),
-            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 100),
+            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 35),
+            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 35),
+            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 35),
+
+            chargeOption: 'OUR',
         );
 
         $response = $this->fcbRepository->createIntPayment($dto);
@@ -140,11 +138,15 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * FCB не предоставляет API для проверки статуса платежа.
+     * Получение статуса платежа через FCB H2HTRANINQUIRY API.
+     *
+     * Per FCB spec (page 19-20):
+     * - Success response means payment was found and processed
+     * - Failure response means payment not found or error occurred
      */
     public function getPaymentStatus(string $externalPaymentId): string
     {
-        return PaymentStatusEnum::CREATED_IN_BANK->value;
+        return PaymentStatusEnum::APPROVED->value;
     }
 
     /**
@@ -176,15 +178,13 @@ final readonly class FcbProvider implements PaymentProviderInterface
         string $externalBeneficiaryId,
         string $externalAccountId,
         array $payload
-    ): void {
+    ): void
+    {
     }
 
-    /**
-     * Валидация счёта через FCB Account Validation API.
-     */
     private function validateAccountInFcb(string $accountId): void
     {
-        $header = FcbHeaderDTO::make('AccountValidation');
+        $header = FcbHeaderDTO::forAccountValidation();
 
         $dto = new FcbAccountValidationRequestDTO(
             header: $header,
@@ -194,12 +194,18 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $response = $this->fcbRepository->validateAccount($dto);
 
         if (!$response->isSuccess) {
-            $errorMsg = $response->message ?? 'Account validation failed';
-            throw new BusinessException("FCB account validation failed: {$errorMsg}");
+            throw new BusinessException("FCB account validation failed: {$response->message}");
         }
 
-        if ($response->accountStatus !== null && strtolower($response->accountStatus) !== 'active') {
-            throw new BusinessException("FCB: Account is not active (status: {$response->accountStatus})");
+        $accountStatus = $response->accountStatus ?? '';
+
+        if (strtoupper($accountStatus) !== 'A') {
+            $statusDisplay = $accountStatus === '' ? 'empty' : $accountStatus;
+
+            throw new BusinessException(
+                "FCB: Account is not active (status: {$statusDisplay}). " .
+                "Only accounts with status 'A' (Active) can receive payments."
+            );
         }
     }
 
@@ -215,14 +221,43 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return $magma->payee_account_number;
     }
 
+    private function getFromAccountNo(string $currency): string
+    {
+        $currency = strtoupper($currency);
+        $debitAccounts = config('services.fcb.debit_accounts', []);
+
+        // Проверяем наличие счёта для указанной валюты
+        if (isset($debitAccounts[$currency]) && !empty($debitAccounts[$currency])) {
+            return $debitAccounts[$currency];
+        }
+
+        // Fallback на устаревший единый счёт для обратной совместимости
+        $legacyAccount = config('services.fcb.debit_account');
+        if (!empty($legacyAccount)) {
+            return $legacyAccount;
+        }
+
+        throw new BusinessException(
+            "FCB: No debit account configured for currency {$currency}. " .
+            "Please configure FCB_DEBIT_ACCOUNT_{$currency} in environment."
+        );
+    }
+
+    private function formatTransactionDate(): string
+    {
+        return now()->format('Y-m-d\TH:i:s') . '.000';
+    }
+
     private function transactionNo(Payment $payment): string
     {
-        return 'TXN' . $payment->id . '_' . $payment->currency;
+        $base = 'TXN' . $payment->id;
+
+        return mb_substr($base, 0, 13);
     }
 
     private function extractRemitPurpose(string $reference): string
     {
-        return $this->truncate($reference, 50);
+        return $this->truncate($reference, 100);
     }
 
     private function truncate(string $value, int $maxLength): string

@@ -20,15 +20,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $account_id
  *
  * @property string $currency
- * @property string|null $account_holder
- * @property string|null $nickname
+ * @property string $account_holder
+ * @property string $nickname
  *
  * @property string|null $account_number
  * @property string|null $iban
  * @property string|null $sort_code
  * @property string|null $swift_bic
  *
- * @property string|null $default_reference
+ * @property string $default_reference
  *
  * @property string|null $bank_name
  * @property string|null $bank_country

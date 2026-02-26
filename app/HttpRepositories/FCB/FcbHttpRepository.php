@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use App\Exceptions\BusinessException;
 use Illuminate\Http\Client\PendingRequest;
+use App\Http\Middleware\OutgoingHttpApiLogger;
 use App\HttpRepositories\FCB\Responses\PaymentInquiryResult;
 use App\HttpRepositories\FCB\Responses\FcbPaymentResponseDTO;
 use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
@@ -18,21 +19,13 @@ use App\HttpRepositories\FCB\Responses\FcbAccountValidationResponseDTO;
 class FcbHttpRepository implements FcbHttpRepositoryInterface
 {
     /**
-     * Account Validation endpoint.
-     */
-    private const string ENDPOINT_ACCOUNT_VALIDATION = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow#Index';
-
-    /**
-     * INT Payment endpoint.
-     */
-    private const string ENDPOINT_INT_PAYMENT = '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow#Index';
-
-    /**
      * Валидация банковского счёта.
      */
     public function validateAccount(FcbAccountValidationRequestDTO $dto): FcbAccountValidationResponseDTO
     {
-        $response = $this->baseRequest()->post(self::ENDPOINT_ACCOUNT_VALIDATION, $dto->toRequestPayload());
+        $response = $this->baseRequest()->post(
+            '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow%23Index',
+            $dto->toRequestPayload());
 
         $this->handleResponseErrors($response);
 
@@ -46,7 +39,9 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
      */
     public function createIntPayment(FcbIntPaymentRequestDTO $dto): FcbPaymentResponseDTO
     {
-        $response = $this->baseRequest()->post(self::ENDPOINT_INT_PAYMENT, $dto->toRequestPayload());
+        $response = $this->baseRequest()->post(
+            '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices_D&arguments=-AMainFlow%23Index',
+            $dto->toRequestPayload());
 
         $this->handleResponseErrors($response);
 
@@ -55,19 +50,16 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         return FcbPaymentResponseDTO::fromResponse($json);
     }
 
-    public function inquire(
-        FcbTransactionInquiryRequestDTO $dto
-    ): PaymentInquiryResult {
-        $response = Http::baseUrl(config('services.fcb.base_url'))
-            ->acceptJson()
-            ->asJson()
-            ->timeout(60)
-            ->post(
-                '/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow#Index',
-                $dto->toArray()
-            );
+    public function inquire(FcbTransactionInquiryRequestDTO $dto): PaymentInquiryResult
+    {
+        $response = $this->baseRequest()->post(
+            '/Magicxpi/MgWebRequester.dll?prgname=HTTP&appname=IFSWebServices&arguments=-AMainFlow%23Index',
+            $dto->toArray()
+        );
 
-        return PaymentInquiryResult::from($response->json());
+        $this->handleResponseErrors($response);
+
+        return PaymentInquiryResult::fromResponse($response->json());
     }
 
     /**
@@ -78,6 +70,7 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         $config = config('services.fcb');
 
         return Http::baseUrl($config['base_url'])
+            ->withMiddleware(new OutgoingHttpApiLogger())
             ->acceptJson()
             ->asJson()
             ->connectTimeout(30)

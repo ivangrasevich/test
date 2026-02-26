@@ -1,5 +1,5 @@
 @php
-    use App\Enums\PaymentStatusEnum;use App\Models\Payment;
+    use App\Enums\BankEnum;use App\Enums\PaymentStatusEnum;use App\Models\Payment;
 
     /** @var Payment $payment */
     $magma              = $payment->magmaPaymentRequest;
@@ -88,14 +88,13 @@
 
                 <div class="card-body">
                     @php
-                        $amountForIfx = number_format($payment->amount / 100, 2, '.', ' ');
+                        $amount = number_format($payment->amount / 100, 2, '.', ' ');
 
-                        $ifxBeneficiaryAccountId = $beneficiaryAccount?->account_id ?? '—';
-                        $ifxCurrency  = $payment->currency ?? '—';
-                        $ifxReference = $payment->full_reference ?? '—';
+                        $beneficiaryAccountId = $beneficiaryAccount?->account_id ?? '—';
+                        $currency  = $payment->currency ?? '—';
 
                         $debtorName    = $magma?->payer_name ?? '—';
-                        $debtorInn     = $magma?->payer_business_profile_id ?? '—';
+                        $payerIban     = $magma?->payer_iban ?? '—';
                         $debtorStreet  = $magma?->payer_address_street ?? '—';
                         $debtorCity    = $magma?->payer_address_city ?? '—';
                         $debtorPost    = $magma?->payer_address_post_code ?? '—';
@@ -107,12 +106,12 @@
                             <div class="col-md-6">
                                 <div class="item">
                                     <div class="k">BeneficiaryAccountId</div>
-                                    <div class="v">{{ $ifxBeneficiaryAccountId }}</div>
+                                    <div class="v">{{ $beneficiaryAccountId }}</div>
                                 </div>
 
                                 <div class="item">
                                     <div class="k">Amount / Currency</div>
-                                    <div class="v">{{ $amountForIfx }} {{ $ifxCurrency }}</div>
+                                    <div class="v">{{ $amount }} {{ $currency }}</div>
                                 </div>
 
                                 <div class="item">
@@ -129,7 +128,7 @@
 
                                 <div class="item">
                                     <div class="k">DebtorIdentificationNumber</div>
-                                    <div class="v">{{ $debtorInn }}</div>
+                                    <div class="v">{{ $payerIban }}</div>
                                 </div>
 
                                 <div class="item">
@@ -146,35 +145,66 @@
                     <hr class="my-3">
 
                     <div class="mt-4">
-                        <label class="form-label mb-2"><strong>Payment reference</strong></label>
-
                         <form
-                            action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
+                            action="{{ route('admin.payments.payment.update', $payment) }}"
                             method="POST"
                             data-loading-form
                         >
                             @csrf
                             @method('PUT')
 
-                            <textarea
-                                name="full_reference"
-                                rows="2"
-                                class="form-control @error('full_reference') is-invalid @enderror"
-                            >{{ old('full_reference', $payment->full_reference) }}</textarea>
+                            {{-- Reference + Reason --}}
+                            <div class="row g-2 mb-2">
+                                {{-- Payment reference --}}
+                                <div class="col-md-8">
+                                    <label class="form-label mb-1">
+                                        <strong>Payment reference</strong>
+                                    </label>
 
-                            @error('full_reference')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+                                    <input
+                                        type="text"
+                                        name="full_reference"
+                                        class="form-control @error('full_reference') is-invalid @enderror"
+                                        value="{{ old('full_reference', $payment->full_reference) }}"
+                                    >
 
+                                    @error('full_reference')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- Payment reason --}}
+                                <div class="col-md-4">
+                                    <label class="form-label mb-1">
+                                        <strong>Payment reason</strong>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="payment_reason"
+                                        class="form-control @error('payment_reason') is-invalid @enderror"
+                                        placeholder="e.g. GDE"
+                                        value="{{ old('payment_reason', $payment->payment_reason) }}"
+                                    >
+
+                                    @error('payment_reason')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            {{-- Status + Submit --}}
                             <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="text-muted">Payment status:</span>
                                     <span style="font-size: 1.2rem;">
-                                        @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
-                                    </span>
+                    @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
+                </span>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary px-4" data-loading-text="Updating...">
+                                <button type="submit"
+                                        class="btn btn-primary px-4"
+                                        data-loading-text="Updating...">
                                     Update
                                 </button>
                             </div>
@@ -183,9 +213,9 @@
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between text-muted">
-                        <div>Approved by: <strong
+                        <div>Actioned by: <strong
                                 class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                        <div>Approved at: <strong
+                        <div>Actioned at: <strong
                                 class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
                         </div>
                     </div>
@@ -210,7 +240,7 @@
                     <hr>
 
                     <form
-                        action="{{ route('admin.payments.beneficiary.update', $payment) }}"
+                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
                         method="POST"
                         data-loading-form
                     >
@@ -292,7 +322,7 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary" data-loading-text="Syncing...">
-                            Update beneficiary &amp; sync IFX
+                            Update beneficiary &amp; sync
                         </button>
                     </form>
                 </div>
@@ -318,6 +348,18 @@
 
                     <p><strong>Default reference:</strong> {{ $beneficiaryAccount?->default_reference ?? '—' }}</p>
                     <p><strong>Status:</strong> {{ $beneficiaryAccount?->status ?? '—' }}</p>
+
+                    @if($payment->status === PaymentStatusEnum::BANK_ERROR->value && $payment->provider === BankEnum::FCB->value)
+                        <hr>
+                        <form action="{{ route('admin.payments.retryValidation', $payment) }}" method="POST" data-loading-form>
+                            @csrf
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    data-loading-text="Validating...">
+                                Retry Validation
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
 
@@ -499,7 +541,7 @@
                                 Current status: <strong>{{ $payment->status }}</strong>
                             </p>
                             <small class="text-muted">
-                                Payment can be sent to IFX only in <strong>on_review</strong> statuses.
+                                Payment can be sent to bank only in <strong>on_review</strong> statuses.
                             </small>
                         </div>
 
@@ -520,7 +562,7 @@
                             <button type="button"
                                     class="btn btn-secondary"
                                     disabled
-                                    title="Payment cannot be sent to IFX in this status">
+                                    title="Payment cannot be sent to Bank in this status">
                                 Approve and send to Bank
                             </button>
                         @endif

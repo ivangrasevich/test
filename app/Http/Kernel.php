@@ -66,5 +66,7 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'gate.key' => CheckGateAccessKey::class,
+        'api.logger' => Middleware\IncomingHttpApiLogger::class,
+        '2fa.verified' => Middleware\EnsureTwoFactorChallengePassed::class,
     ];
 }
