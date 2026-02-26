@@ -7,7 +7,6 @@ namespace App\UseCases\Payments;
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
 use App\Enums\PaymentStatusEnum;
-use Illuminate\Support\Facades\DB;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\Jobs\Payments\PreparePaymentJob;
@@ -17,37 +16,35 @@ class CreatePaymentRequestUseCase
 {
     public function execute(ClientPaymentRequestData $dto): Payment
     {
-        return DB::transaction(function () use ($dto): Payment {
-            $exists = MagmaPaymentRequest::query()
-                ->where('transaction_id', $dto->transaction_id)
-                ->exists();
+        $exists = MagmaPaymentRequest::query()
+            ->where('transaction_id', $dto->transaction_id)
+            ->exists();
 
-            if ($exists) {
-                throw new BusinessException('Payment with this transaction_id already exists');
-            }
+        if ($exists) {
+            throw new BusinessException('Payment with this transaction_id already exists');
+        }
 
-            $magma = new MagmaPaymentRequest();
-            $magma->transaction_id = $dto->transaction_id;
-            $magma->unique_reference = $dto->unique_reference;
-            $magma->status = PaymentStatusEnum::NEW->value;
-            $magma->origin = $dto->origin;
-            $this->fillMagmaPaymentRequest($magma, $dto);
-            $magma->save();
+        $magma = new MagmaPaymentRequest();
+        $magma->transaction_id = $dto->transaction_id;
+        $magma->unique_reference = $dto->unique_reference;
+        $magma->status = PaymentStatusEnum::NEW->value;
+        $magma->origin = $dto->origin;
+        $this->fillMagmaPaymentRequest($magma, $dto);
+        $magma->save();
 
-            $payment = new Payment();
-            $payment->magma_payment_request_id = $magma->id;
-            $payment->amount = $this->toMinorUnits($dto->amount);
-            $payment->currency = $dto->currency;
-            $payment->type = 'payout';
-            $payment->provider = $dto->provider;
-            $payment->full_reference = $dto->full_reference;
-            $payment->status = PaymentStatusEnum::NEW->value;
-            $payment->save();
+        $payment = new Payment();
+        $payment->magma_payment_request_id = $magma->id;
+        $payment->amount = $this->toMinorUnits($dto->amount);
+        $payment->currency = $dto->currency;
+        $payment->type = 'payout';
+        $payment->provider = $dto->provider;
+        $payment->full_reference = $dto->full_reference;
+        $payment->status = PaymentStatusEnum::NEW->value;
+        $payment->save();
 
-            PreparePaymentJob::dispatch($payment->id)->afterCommit();
+        PreparePaymentJob::dispatch($payment->id)->afterCommit();
 
-            return $payment;
-        });
+        return $payment;
     }
 
     /**
