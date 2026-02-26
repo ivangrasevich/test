@@ -14,8 +14,8 @@ use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\Contracts\PaymentProviderInterface;
 use App\DTOs\Payment\PreparedPaymentContext;
-use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
 use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
+use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
 use App\HttpRepositories\FCB\Requests\FcbIntPaymentRequestDTO;
 use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\UseCases\Payments;
 
 use Throwable;
-use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
 use App\Enums\SyncStatusEnum;

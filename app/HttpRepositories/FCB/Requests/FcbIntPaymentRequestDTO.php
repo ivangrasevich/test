@@ -81,7 +81,6 @@ final class FcbIntPaymentRequestDTO extends Data
         ];
     }
 
-
     /**
      * Формирует объект otherPaymentDetails согласно документации.
      */
@@ -144,5 +143,4 @@ final class FcbIntPaymentRequestDTO extends Data
 
         return $details;
     }
-
 }

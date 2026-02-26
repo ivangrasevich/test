@@ -93,4 +93,14 @@ class StorePaymentRequest extends FormRequest
             'data.beneficiary_registry_data.updated_at' => ['nullable', 'date'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'data.payee.iban.required_without' => 'Either IBAN or Account Number must be provided for the payee.',
+            'data.payee.account_number.required_without' => 'Either Account Number or IBAN must be provided for the payee.',
+            'data.payee.iban.string' => 'IBAN must be a valid string.',
+            'data.payee.account_number.string' => 'Account Number must be a valid string.',
+        ];
+    }
 }

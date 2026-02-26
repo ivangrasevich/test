@@ -6,8 +6,8 @@ namespace App\Services;
 
 use App\Enums\BankEnum;
 use App\Models\Payment;
-use Illuminate\Contracts\Container\Container;
 use App\Contracts\PaymentProviderInterface;
+use Illuminate\Contracts\Container\Container;
 use App\Providers\PaymentProviders\FcbProvider;
 use App\Providers\PaymentProviders\IbanqProvider;
 

@@ -9,11 +9,11 @@ use Spatie\LaravelData\Data;
 class PaymentInquiryResult extends Data
 {
     public function __construct(
-        public bool    $found,
-        public bool    $isSuccessful,
+        public bool $found,
+        public bool $isSuccessful,
         public ?string $externalTransactionId,
         public ?string $rawStatus,
-        public array   $rawResponse,
+        public array $rawResponse,
     ) {}
 }
 
