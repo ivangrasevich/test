@@ -80,15 +80,22 @@ readonly class PreparePaymentUseCase
                 throw $e;
             }
 
+            $beneficiaryAccount = null;
             try {
                 $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
+
+                $payment->beneficiary_account_id = $beneficiaryAccount->id;
+                $payment->save();
             } catch (Throwable $e) {
+                if ($beneficiaryAccount?->id) {
+                    $payment->beneficiary_account_id = $beneficiaryAccount->id;
+                    $payment->save();
+                }
+
                 $this->logMagmaError($magma, 'ensure_beneficiary_account', $e);
                 throw $e;
             }
 
-            // 4. Перевод оплаты на статус ON_REVIEW чтобы дальше решал админ
-            $payment->beneficiary_account_id = $beneficiaryAccount->id;
             $payment->status = PaymentStatusEnum::ON_REVIEW->value;
             $payment->save();
 
@@ -98,18 +105,6 @@ readonly class PreparePaymentUseCase
             $status = $isBankError
                 ? PaymentStatusEnum::BANK_ERROR
                 : PaymentStatusEnum::FAILED;
-
-            if ($isBankError && isset($beneficiary, $ctx)) {
-                $failedAccount = BeneficiaryAccount::query()
-                    ->where('beneficiary_id', $beneficiary->id)
-                    ->where('currency', $ctx->currency)
-                    ->latest()
-                    ->first();
-
-                if ($failedAccount) {
-                    $payment->beneficiary_account_id = $failedAccount->id;
-                }
-            }
 
             $payment->status = $status->value;
             $payment->save();
