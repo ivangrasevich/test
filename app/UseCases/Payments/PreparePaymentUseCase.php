@@ -13,6 +13,7 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
@@ -66,43 +67,37 @@ readonly class PreparePaymentUseCase
         $payment->save();
 
         try {
-            try {
-                $ctx = $this->buildContext($payment, $magma);
-            } catch (Throwable $e) {
-                $this->logMagmaError($magma, 'build_context', $e);
-                throw $e;
-            }
+            $ctx = $this->buildContext($payment, $magma);
+        } catch (Throwable $e) {
+            $this->logMagmaError($magma, 'build_context', $e);
+            $this->failPayment($payment, $magma);
+            report($e);
 
-            try {
-                $beneficiary = $this->ensureBeneficiary($provider, $ctx);
-            } catch (Throwable $e) {
-                $this->logMagmaError($magma, 'ensure_beneficiary', $e);
-                throw $e;
-            }
+            return;
+        }
 
-            $beneficiaryAccount = null;
-            try {
-                $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
+        try {
+            $beneficiary = $this->ensureBeneficiary($provider, $ctx);
+        } catch (Throwable $e) {
+            $this->logMagmaError($magma, 'ensure_beneficiary', $e);
+            $this->failPayment($payment, $magma);
+            report($e);
 
-                $payment->beneficiary_account_id = $beneficiaryAccount->id;
-                $payment->save();
-            } catch (Throwable $e) {
-                if ($beneficiaryAccount?->id) {
-                    $payment->beneficiary_account_id = $beneficiaryAccount->id;
-                    $payment->save();
-                }
+            return;
+        }
 
-                $this->logMagmaError($magma, 'ensure_beneficiary_account', $e);
-                throw $e;
-            }
+        $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
+        $payment->beneficiary_account_id = $beneficiaryAccount->id;
 
+        if ($beneficiaryAccount->status === SyncStatusEnum::SYNCED->value) {
             $payment->status = PaymentStatusEnum::ON_REVIEW->value;
             $payment->save();
+        } else {
+            $this->logMagmaError($magma, 'ensure_beneficiary_account', new BusinessException(
+                'Account validation failed (status: ' . $beneficiaryAccount->status . ')'
+            ));
 
-        } catch (Throwable $e) {
-            $isBankError = $payment->provider === BankEnum::FCB->value;
-
-            $status = $isBankError
+            $status = $payment->provider === BankEnum::FCB->value
                 ? PaymentStatusEnum::BANK_ERROR
                 : PaymentStatusEnum::FAILED;
 
@@ -111,9 +106,16 @@ readonly class PreparePaymentUseCase
 
             $magma->status = $status->value;
             $magma->save();
-
-             report($e);
         }
+    }
+
+    private function failPayment(Payment $payment, MagmaPaymentRequest $magma): void
+    {
+        $payment->status = PaymentStatusEnum::FAILED->value;
+        $payment->save();
+
+        $magma->status = PaymentStatusEnum::FAILED->value;
+        $magma->save();
     }
 
     private function logMagmaError(MagmaPaymentRequest $magma, string $stage, Throwable $e): void
@@ -386,22 +388,23 @@ readonly class PreparePaymentUseCase
 
         try {
             $remote = $provider->searchBeneficiaryAccount($beneficiary, $ctx);
-
-            if ($remote !== null) {
-                $account->account_id = $remote['id'];
-                $account->status = SyncStatusEnum::SYNCED->value;
-                $account->save();
-
-                return $account;
-            }
-
-            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
         } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
+            report($e);
 
-            throw $e;
+            return $account;
         }
+
+        if ($remote !== null) {
+            $account->account_id = $remote['id'];
+            $account->status = SyncStatusEnum::SYNCED->value;
+            $account->save();
+
+            return $account;
+        }
+
+        return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
     }
 
     private function createNewAccountAndSync(
@@ -446,7 +449,7 @@ readonly class PreparePaymentUseCase
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
 
-            throw $e;
+            return $account;
         }
     }
 }
