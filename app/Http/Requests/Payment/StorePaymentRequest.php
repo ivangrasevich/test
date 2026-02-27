@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests\Payment;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StorePaymentRequest extends FormRequest
 {
@@ -99,6 +101,18 @@ class StorePaymentRequest extends FormRequest
             'data.beneficiary_registry_data.created_at' => ['nullable', 'date'],
             'data.beneficiary_registry_data.updated_at' => ['nullable', 'date'],
         ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        $errors = $validator->errors()->all();
+
+        throw new HttpResponseException(
+            response()->json([
+                'message' => 'Validation failed',
+                'errors' => $errors,
+            ], 422)
+        );
     }
 
     public function messages(): array
