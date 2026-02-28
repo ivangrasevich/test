@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests\Payment;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StorePaymentRequest extends FormRequest
 {
@@ -98,6 +100,29 @@ class StorePaymentRequest extends FormRequest
             'data.beneficiary_registry_data.country_of_incorporation' => ['nullable', 'string', 'max:10'],
             'data.beneficiary_registry_data.created_at' => ['nullable', 'date'],
             'data.beneficiary_registry_data.updated_at' => ['nullable', 'date'],
+        ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        $errors = $validator->errors()->all();
+
+        throw new HttpResponseException(
+            response()->json([
+                'message' => 'Validation failed',
+                'errors' => $errors,
+            ], 422)
+        );
+    }
+
+    public function messages(): array
+    {
+        return [
+            'data.payee.iban.required_without' => 'Either IBAN or Account Number must be provided for the payee.',
+            'data.payee.account_number.required_without' => 'Either Account Number or IBAN must be provided for the payee.',
+            'data.payee.account_number.required_if' => 'Account Number is required when provider is FCB.',
+            'data.payee.iban.string' => 'IBAN must be a valid string.',
+            'data.payee.account_number.string' => 'Account Number must be a valid string.',
         ];
     }
 }
