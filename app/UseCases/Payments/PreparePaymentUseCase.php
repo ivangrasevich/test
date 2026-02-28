@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\UseCases\Payments;
 
 use Throwable;
+use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
 use App\Enums\SyncStatusEnum;
@@ -12,7 +13,6 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
-use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
@@ -85,27 +85,35 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
-        $payment->beneficiary_account_id = $beneficiaryAccount->id;
+        $beneficiaryAccount = null;
+        try {
+            $beneficiaryAccount = $this->ensureBeneficiaryAccount($provider, $beneficiary, $ctx);
 
-        if ($beneficiaryAccount->status === SyncStatusEnum::SYNCED->value) {
-            $payment->status = PaymentStatusEnum::ON_REVIEW->value;
+            $payment->beneficiary_account_id = $beneficiaryAccount->id;
             $payment->save();
-        } else {
-            $this->logMagmaError($magma, 'ensure_beneficiary_account', new BusinessException(
-                'Account validation failed (status: ' . $beneficiaryAccount->status . ')'
-            ));
+        } catch (Throwable $e) {
+            $this->logMagmaError($magma, 'ensure_beneficiary_account', $e);
 
             $status = $payment->provider === BankEnum::FCB->value
                 ? PaymentStatusEnum::BANK_ERROR
                 : PaymentStatusEnum::FAILED;
 
+            $beneficiaryAccount ??= $this->findExistingAccount($beneficiary, $ctx);
+
+            if ($beneficiaryAccount !== null) {
+                $payment->beneficiary_account_id = $beneficiaryAccount->id;
+            }
             $payment->status = $status->value;
             $payment->save();
 
             $magma->status = $status->value;
             $magma->save();
+
+            report($e);
+
+            return;
         }
+
     }
 
     private function failPayment(Payment $payment, MagmaPaymentRequest $magma): void
@@ -353,6 +361,21 @@ readonly class PreparePaymentUseCase
     // BeneficiaryAccount
     // -------------------------------------------------
 
+    private function findExistingAccount(Beneficiary $beneficiary, PreparedPaymentContext $ctx): ?BeneficiaryAccount
+    {
+        $query = BeneficiaryAccount::query()
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('currency', $ctx->currency);
+
+        if (!empty($ctx->iban)) {
+            $query->where('iban', $ctx->iban);
+        } else {
+            $query->where('account_number', $ctx->accountNumber);
+        }
+
+        return $query->first();
+    }
+
     private function ensureBeneficiaryAccount(
         PaymentProviderInterface $provider,
         Beneficiary $beneficiary,
@@ -390,9 +413,8 @@ readonly class PreparePaymentUseCase
         } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
-            report($e);
 
-            return $account;
+            throw $e;
         }
 
         if ($remote !== null) {
@@ -448,7 +470,7 @@ readonly class PreparePaymentUseCase
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
 
-            return $account;
+            throw $e;
         }
     }
 }
