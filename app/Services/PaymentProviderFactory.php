@@ -28,7 +28,11 @@ final readonly class PaymentProviderFactory
      */
     public function forPayment(string $provider): PaymentProviderInterface
     {
-        $bank = BankEnum::tryFrom($provider) ?? BankEnum::default();
+        $bank = BankEnum::tryFrom($provider);
+
+        if ($bank === null) {
+            throw new \InvalidArgumentException("Unknown payment provider: '{$provider}'");
+        }
 
         return $this->make($bank);
     }
