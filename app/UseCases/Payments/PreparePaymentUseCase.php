@@ -65,6 +65,10 @@ readonly class PreparePaymentUseCase
         $payment->status = PaymentStatusEnum::PREPARING->value;
         $payment->save();
 
+        $ctx = null;
+        $beneficiary = null;
+        $beneficiaryAccount = null;
+
         try {
             try {
                 $ctx = $this->buildContext($payment, $magma);
@@ -98,6 +102,14 @@ readonly class PreparePaymentUseCase
             $status = $isBankError
                 ? PaymentStatusEnum::BANK_ERROR
                 : PaymentStatusEnum::FAILED;
+
+            if ($beneficiaryAccount === null && $beneficiary !== null && $ctx !== null) {
+                $beneficiaryAccount = $this->findBeneficiaryAccount($beneficiary, $ctx);
+            }
+
+            if ($beneficiaryAccount !== null) {
+                $payment->beneficiary_account_id = $beneficiaryAccount->id;
+            }
 
             $payment->status = $status->value;
             $payment->save();
@@ -344,6 +356,21 @@ readonly class PreparePaymentUseCase
     // -------------------------------------------------
     // BeneficiaryAccount
     // -------------------------------------------------
+
+    private function findBeneficiaryAccount(Beneficiary $beneficiary, PreparedPaymentContext $ctx): ?BeneficiaryAccount
+    {
+        $query = BeneficiaryAccount::query()
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('currency', $ctx->currency);
+
+        if (!empty($ctx->iban)) {
+            $query->where('iban', $ctx->iban);
+        } else {
+            $query->where('account_number', $ctx->accountNumber);
+        }
+
+        return $query->first();
+    }
 
     private function ensureBeneficiaryAccount(
         PaymentProviderInterface $provider,

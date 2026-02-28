@@ -44,7 +44,7 @@ class CreatePaymentRequestUseCase
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 
-            PreparePaymentJob::dispatch($payment->id)->afterCommit();
+            PreparePaymentJob::dispatch($payment->id);
 
             return $payment;
         });
