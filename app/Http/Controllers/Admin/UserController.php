@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Enums\BankEnum;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\RedirectResponse;
@@ -68,10 +69,12 @@ class UserController extends AdminController
     public function edit(User $user): Factory|View|Application
     {
         $roles = Role::query()->pluck('title', 'id');
+        $banks = BankEnum::cases();
 
         return $this->view('admin.views.' . $this->module . '.update', [
             'roles' => $roles,
-            'model' => $user,
+            'banks' => $banks,
+            'model' => $user->load('bankAccesses'),
         ]);
     }
 
@@ -89,6 +92,12 @@ class UserController extends AdminController
         $user->update($inputs);
 
         $user->roles()->sync($inputs['roles']);
+
+        $selectedBanks = $inputs['bank_accesses'] ?? [];
+        $user->bankAccesses()->whereNotIn('bank', $selectedBanks)->delete();
+        foreach ($selectedBanks as $bank) {
+            $user->bankAccesses()->firstOrCreate(['bank' => $bank]);
+        }
 
         $this->notify()->addUpdated($this->module);
 

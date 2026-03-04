@@ -1,12 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
 use Throwable;
+use App\Models\User;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use App\Enums\PaymentStatusEnum;
+use App\Services\BankAccessService;
 use Illuminate\Contracts\View\View;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -25,6 +28,8 @@ use App\Http\Requests\Payment\UpdateBeneficiaryAccountRequest;
 final class PaymentController extends Controller
 {
     public string $module = 'payments';
+
+    public function __construct(private readonly BankAccessService $bankAccessService) {}
 
     public function index(Request $request): View|Factory|Application
     {
@@ -60,6 +65,7 @@ final class PaymentController extends Controller
                     $q->select('id', 'name', 'provider');
                 },
             ])
+            ->forUser($this->webUser())
             ->whereIn('status', $groupStatusValues)
             ->filterRequest($filters)
             ->orderByDesc('created_at')
@@ -77,6 +83,8 @@ final class PaymentController extends Controller
 
     public function edit(Payment $payment): View|Factory|Application
     {
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
+
         $payment->load([
             'magmaPaymentRequest',
             'beneficiaryAccount.beneficiary.addresses',
@@ -92,8 +100,9 @@ final class PaymentController extends Controller
         UpdateBeneficiaryRequest $request,
         Payment $payment,
         UpdateBeneficiaryDataUseCase $useCase
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
+
         if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
             return redirect()
                 ->route('admin.payments.edit', $payment)
@@ -115,8 +124,9 @@ final class PaymentController extends Controller
         UpdateBeneficiaryAccountRequest $request,
         Payment $payment,
         UpdatePaymentUseCase $useCase
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
+
         $allowedStatuses = [
             PaymentStatusEnum::ON_REVIEW->value,
             PaymentStatusEnum::BANK_ERROR->value,
@@ -148,8 +158,9 @@ final class PaymentController extends Controller
     public function retryValidation(
         Payment $payment,
         RetryAccountValidationUseCase $useCase
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
+
         try {
             $useCase->execute($payment);
         } catch (Throwable $e) {
@@ -173,9 +184,11 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
 
         }
-        $userId = (int) Auth::id();
+        $user = $this->webUser();
+        $userId = $user->id;
 
         $payments = Payment::query()
+            ->forUser($user)
             ->whereIn('id', $ids)
             ->get(['id', 'status']);
 
@@ -207,8 +220,10 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => 'Select at least one payment.']);
         }
 
-        $userId = (int) Auth::id();
+        $user = $this->webUser();
+        $userId = $user->id;
         Payment::query()
+            ->forUser($user)
             ->whereIn('id', $ids)
             ->where('status', PaymentStatusEnum::ON_REVIEW->value)
             ->chunkById(100, function ($payments) use ($userId) {
@@ -222,5 +237,16 @@ final class PaymentController extends Controller
 
         return redirect()
             ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
+    }
+
+    private function webUser(): User
+    {
+        $user = Auth::guard('web')->user();
+
+        if (!$user instanceof User) {
+            abort(401);
+        }
+
+        return $user;
     }
 }

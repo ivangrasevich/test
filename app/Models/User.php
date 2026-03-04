@@ -45,6 +45,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class, 'role_user');
     }
 
+    public function bankAccesses(): HasMany
+    {
+        return $this->hasMany(UserBankAccess::class);
+    }
+
     public function approvedPayments(): HasMany
     {
         return $this->hasMany(Payment::class, 'approved_by_id');

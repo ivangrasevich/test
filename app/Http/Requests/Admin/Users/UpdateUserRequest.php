@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\Users;
 
+use App\Enums\BankEnum;
+use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateUserRequest extends FormRequest
@@ -32,6 +34,8 @@ class UpdateUserRequest extends FormRequest
             'email_verified_at' => 'required|boolean',
             'roles'             => 'required|array|min:1',
             'roles.*'           => 'required|exists:roles,id',
+            'bank_accesses'     => ['nullable', 'array'],
+            'bank_accesses.*'   => ['required', 'string', Rule::in(array_column(BankEnum::cases(), 'value'))],
         ];
     }
 }
