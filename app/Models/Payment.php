@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Support\Carbon;
+use App\Services\BankAccessService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,26 +17,19 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int $id
  * @property int $magma_payment_request_id
  * @property int|null $beneficiary_account_id
- *
  * @property string|null $external_payment_id
- *
  * @property int $amount
  * @property string $currency
  * @property string $type
  * @property string $provider
- *
  * @property string $full_reference
  * @property string|null $payment_reason
- *
  * @property string $status
  * @property string|null $bank_status
- *
  * @property int|null $approved_by_id
  * @property Carbon|null $approved_at
- *
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- *
  * @property-read MagmaPaymentRequest $magmaPaymentRequest
  * @property-read BeneficiaryAccount|null $beneficiaryAccount
  * @property-read User|null $approvedBy
@@ -44,6 +38,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @method static Builder|Payment newQuery()
  * @method static Builder|Payment query()
  * @method static Builder|Payment filterRequest(array $filters)
+ * @method static Builder|Payment forUser(User $user)
  */
 class Payment extends Model
 {
@@ -78,8 +73,9 @@ class Payment extends Model
     /**
      * Фильтрация по данным запроса (status, beneficiary_name, iban).
      *
-     * @param  Builder  $query
-     * @param  array<string, mixed>  $filters
+     * @param Builder $query
+     * @param array<string, mixed> $filters
+     * @return Builder
      */
     public function scopeFilterRequest(Builder $query, array $filters): Builder
     {
@@ -128,5 +124,12 @@ class Payment extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by_id');
+    }
+
+    public function scopeForUser(Builder $query, User $user): Builder
+    {
+        $allowed = app(BankAccessService::class)->allowedBanksFor($user);
+
+        return $query->whereIn('provider', $allowed);
     }
 }

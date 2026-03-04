@@ -2,6 +2,7 @@
 
 return [
 
-    'general'                   => 'General'
+    'general'     => 'General',
+    'bank_access' => 'Bank Access',
 
 ];
