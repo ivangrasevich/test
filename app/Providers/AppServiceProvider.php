@@ -7,7 +7,6 @@ namespace App\Providers;
 use App\Models\Payment;
 use App\Services\RegisterService;
 use App\Observers\PaymentObserver;
-use App\Services\BankAccessService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use App\Services\PaymentProviderFactory;
@@ -80,6 +79,5 @@ class AppServiceProvider extends ServiceProvider
     private function singleton(): void
     {
         $this->app->singleton(RegisterService::class);
-        $this->app->singleton(BankAccessService::class);
     }
 }

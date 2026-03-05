@@ -8,6 +8,7 @@ use Throwable;
 use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
+use Illuminate\Support\Str;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
@@ -109,6 +110,11 @@ readonly class PreparePaymentUseCase
 
             if ($beneficiaryAccount !== null) {
                 $payment->beneficiary_account_id = $beneficiaryAccount->id;
+
+                if ($isBankError && empty($beneficiaryAccount->account_id)) {
+                    $beneficiaryAccount->account_id = 'fcb_local_acc_' . Str::uuid()->toString();
+                    $beneficiaryAccount->save();
+                }
             }
 
             $payment->status = $status->value;
