@@ -6,11 +6,9 @@ namespace App\UseCases\Payments;
 
 use App\Enums\BankEnum;
 use App\Models\Payment;
-use App\Models\Beneficiary;
 use Illuminate\Support\Str;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
-use App\Models\BeneficiaryAccount;
 use App\Exceptions\BusinessException;
 use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
 use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
@@ -33,29 +31,14 @@ readonly class RetryAccountValidationUseCase
             throw new BusinessException('Retry validation is only supported for FCB payments.');
         }
 
-        $magma = $payment->magmaPaymentRequest;
-        $accountNumber = $magma->payee_account_number;
+        $account = $payment->beneficiaryAccount;
+        if ($account === null) {
+            throw new BusinessException('No beneficiary account linked to this payment.');
+        }
+
+        $accountNumber = $account->account_number;
         if (empty($accountNumber)) {
             throw new BusinessException('FCB: Account number is required.');
-        }
-
-        $beneficiary = Beneficiary::query()
-            ->where('unique_reference', $magma->unique_reference)
-            ->where('provider', BankEnum::FCB->value)
-            ->first();
-
-        if ($beneficiary === null) {
-            throw new BusinessException('Beneficiary not found for this payment.');
-        }
-
-        $account = BeneficiaryAccount::query()
-            ->where('beneficiary_id', $beneficiary->id)
-            ->where('currency', $payment->currency)
-            ->where('account_number', $accountNumber)
-            ->first();
-
-        if ($account === null) {
-            throw new BusinessException('Beneficiary account not found for this payment.');
         }
 
         // Validate account in FCB
@@ -82,7 +65,6 @@ readonly class RetryAccountValidationUseCase
 
         // Validation succeeded — update account and payment
         $account->status = SyncStatusEnum::SYNCED->value;
-        $account->account_id = 'fcb_local_acc_' . Str::uuid()->toString();
         $account->save();
 
         $payment->beneficiary_account_id = $account->id;
