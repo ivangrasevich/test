@@ -17,7 +17,8 @@ class ApprovePaymentUseCase
 {
     public function __construct(
         private PaymentProviderFactory $providerFactory,
-    ) {
+    )
+    {
     }
 
     /**
@@ -40,56 +41,55 @@ class ApprovePaymentUseCase
         if (!empty($payment->external_payment_id)) {
             throw new RuntimeException('Payment already exists in bank.');
         }
-
-        $account = $payment->beneficiaryAccount;
-        if ($account === null) {
-            throw new RuntimeException('Beneficiary account is not attached to payment.');
-        }
-
-        $beneficiary = $account->beneficiary;
-
-        if (
-            $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
-            empty($beneficiary->beneficiary_id)
-        ) {
-            throw new RuntimeException('Beneficiary is not synced with bank.');
-        }
-
-        if (
-            $account->status !== SyncStatusEnum::SYNCED->value ||
-            empty($account->account_id)
-        ) {
-            throw new RuntimeException('Beneficiary account is not synced with bank.');
-        }
-
-        if ($payment->amount <= 0) {
-            throw new RuntimeException('Payment amount must be positive.');
-        }
-
-        if (empty($payment->currency)) {
-            throw new RuntimeException('Payment currency is required.');
-        }
-
-        $beneficiaryCountry = $account->bank_country;
-
-        if ($beneficiaryCountry
-            && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
-            && empty($payment->payment_reason)
-        ) {
-            throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
-        }
-
         $magma = $payment->magmaPaymentRequest;
 
-        // Получаем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment->provider);
-
-        $payment->status = PaymentStatusEnum::APPROVED->value;
-        $payment->approved_by_id = $approvedByUserId;
-        $payment->approved_at = now();
-        $payment->save();
-
         try {
+            $account = $payment->beneficiaryAccount;
+            if ($account === null) {
+                throw new RuntimeException('Beneficiary account is not attached to payment.');
+            }
+
+            $beneficiary = $account->beneficiary;
+
+            if (
+                $beneficiary->status !== SyncStatusEnum::SYNCED->value ||
+                empty($beneficiary->beneficiary_id)
+            ) {
+                throw new RuntimeException('Beneficiary is not synced with bank.');
+            }
+
+            if (
+                $account->status !== SyncStatusEnum::SYNCED->value ||
+                empty($account->account_id)
+            ) {
+                throw new RuntimeException('Beneficiary account is not synced with bank.');
+            }
+
+            if ($payment->amount <= 0) {
+                throw new RuntimeException('Payment amount must be positive.');
+            }
+
+            if (empty($payment->currency)) {
+                throw new RuntimeException('Payment currency is required.');
+            }
+
+            $beneficiaryCountry = $account->bank_country;
+
+            if ($beneficiaryCountry
+                && in_array($beneficiaryCountry, config('payments.countries_requiring_payment_reason', []), true)
+                && empty($payment->payment_reason)
+            ) {
+                throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
+            }
+
+            // Получаем провайдера для этого платежа
+            $provider = $this->providerFactory->forPayment($payment->provider);
+
+            $payment->status = PaymentStatusEnum::APPROVED->value;
+            $payment->approved_by_id = $approvedByUserId;
+            $payment->approved_at = now();
+            $payment->save();
+
             $externalPaymentId = $provider->createPayment($payment, $magma);
 
             $payment->external_payment_id = $externalPaymentId;
