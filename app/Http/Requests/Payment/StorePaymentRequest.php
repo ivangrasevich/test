@@ -26,6 +26,7 @@ class StorePaymentRequest extends FormRequest
             'data.provider' => ['required', 'string', 'in:ibanq,fcb'],
 
             'data.full_reference' => ['required', 'string', 'max:1024'],
+            'data.payment_purpose_code' => ['nullable', 'string'],
             'data.created_at' => ['nullable', 'date'],
 
             'data.beneficiary_account_id' => ['nullable', 'string', 'max:90'],

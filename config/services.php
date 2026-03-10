@@ -61,10 +61,6 @@ return [
             'USD_ALT' => env('FCB_DEBIT_ACCOUNT_USD_ALT', '0004703030485'),
             'EUR_ALT' => env('FCB_DEBIT_ACCOUNT_EUR_ALT', '0004703030492'),
         ],
-
-        // Дебетовый H2H-счёт по умолчанию (для обратной совместимости)
-        // @deprecated Используйте debit_accounts[CURRENCY] вместо этого
-        'debit_account' => env('FCB_DEBIT_ACCOUNT'),
     ],
 
     'magma' => [
