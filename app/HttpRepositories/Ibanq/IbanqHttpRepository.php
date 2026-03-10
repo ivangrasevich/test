@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\HttpRepositories\Ibanq;
@@ -9,6 +10,7 @@ use App\Exceptions\BusinessException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Client\PendingRequest;
 use App\Http\Middleware\OutgoingHttpApiLogger;
+use App\Exceptions\IbanqBeneficiaryDeletedException;
 use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
 use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
 use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
@@ -273,6 +275,10 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
             throw new BusinessException($prefix . $response->body());
         }
 
+        if ($response->status() === 410 && str_contains($response->body(), 'Beneficiary was already deleted')) {
+            throw new IbanqBeneficiaryDeletedException($response->body());
+        }
+
         if ($response->clientError()) {
             throw new BusinessException($prefix . $response->body());
         }
@@ -283,7 +289,7 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
         $token = $this->getToken();
 
         return Http::baseUrl(config('services.ibanq.domain_api'))
-            ->withMiddleware(new OutgoingHttpApiLogger())
+            ->withMiddleware(new OutgoingHttpApiLogger)
             ->acceptJson()
             ->asJson()
             ->withHeaders(['Authorization' => 'Bearer ' . $token])
@@ -302,11 +308,11 @@ class IbanqHttpRepository implements IbanqHttpRepositoryInterface
                 $response = Http::asForm()
                     ->acceptJson()
                     ->post($cfg['domain_api'] . '/oauth/token', [
-                        'grant_type'    => 'password',
-                        'client_id'     => $cfg['client_id'],
+                        'grant_type' => 'password',
+                        'client_id' => $cfg['client_id'],
                         'client_secret' => $cfg['client_secret'],
-                        'username'      => $cfg['username'],
-                        'password'      => $cfg['password'],
+                        'username' => $cfg['username'],
+                        'password' => $cfg['password'],
                     ]);
 
                 $this->handleResponseErrors($response);

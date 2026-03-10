@@ -41,6 +41,7 @@ class CreatePaymentRequestUseCase
             $payment->type = 'payout';
             $payment->provider = $dto->provider;
             $payment->full_reference = $dto->full_reference;
+            $payment->payment_reason = $dto->payment_purpose_code;
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 

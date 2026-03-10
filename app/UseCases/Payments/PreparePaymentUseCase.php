@@ -18,13 +18,13 @@ use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
 use App\DTOs\Payment\PreparedPaymentContext;
+use App\Exceptions\IbanqBeneficiaryDeletedException;
 
 readonly class PreparePaymentUseCase
 {
     public function __construct(
         private PaymentProviderFactory $providerFactory,
-    ) {
-    }
+    ) {}
 
     public function execute(int $paymentId): void
     {
@@ -422,6 +422,19 @@ readonly class PreparePaymentUseCase
             }
 
             return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
+        } catch (IbanqBeneficiaryDeletedException) {
+            // Beneficiary was deleted on IBANQ side — reset local state and re-create both
+            $beneficiary->beneficiary_id = null;
+            $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
+            $beneficiary->save();
+
+            $account->account_id = null;
+            $account->status = SyncStatusEnum::LOCAL_ONLY->value;
+            $account->save();
+
+            $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
+
+            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
         } catch (Throwable $e) {
             $account->status = SyncStatusEnum::SYNC_FAILED->value;
             $account->save();
@@ -436,7 +449,7 @@ readonly class PreparePaymentUseCase
         PreparedPaymentContext $ctx,
         ?BeneficiaryAccount $existing = null,
     ): BeneficiaryAccount {
-        $account = $existing ?? new BeneficiaryAccount();
+        $account = $existing ?? new BeneficiaryAccount;
         $isIndividual = $ctx->profileType === 'individual';
 
         if ($isIndividual) {

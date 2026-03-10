@@ -6,7 +6,6 @@ namespace App\UseCases\Payments;
 
 use App\Enums\BankEnum;
 use App\Models\Payment;
-use Illuminate\Support\Str;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Exceptions\BusinessException;

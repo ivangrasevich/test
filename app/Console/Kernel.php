@@ -22,7 +22,6 @@ class Kernel extends ConsoleKernel
         $schedule->command(SyncPaymentStatusesCommand::class)
             ->everyFiveMinutes()
             ->withoutOverlapping()
-            ->onOneServer()
             ->runInBackground();
     }
 

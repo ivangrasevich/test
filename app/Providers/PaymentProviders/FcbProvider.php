@@ -231,12 +231,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
             return $debitAccounts[$currency];
         }
 
-        // Fallback на устаревший единый счёт для обратной совместимости
-        $legacyAccount = config('services.fcb.debit_account');
-        if (!empty($legacyAccount)) {
-            return $legacyAccount;
-        }
-
         throw new BusinessException(
             "FCB: No debit account configured for currency {$currency}. " .
             "Please configure FCB_DEBIT_ACCOUNT_{$currency} in environment."
