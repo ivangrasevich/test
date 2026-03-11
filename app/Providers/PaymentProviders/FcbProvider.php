@@ -61,10 +61,10 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * Создание счёта бенефициара с валидацией через FCB API.
+     * Создание счёта бенефициара.
      *
-     * Account Validation выполняется на этапе Prepare.
-     * Если validation FAIL → платеж FAILED.
+     * FCB не имеет API для валидации счёта получателя.
+     * Генерируем локальный идентификатор.
      */
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
@@ -72,13 +72,9 @@ final readonly class FcbProvider implements PaymentProviderInterface
         PreparedPaymentContext $ctx
     ): string
     {
-        $accountNumber = $ctx->accountNumber;
-
-        if (empty($accountNumber)) {
+        if (empty($ctx->accountNumber)) {
             throw new BusinessException('FCB: Account number is required');
         }
-
-        $this->validateAccountInFcb($accountNumber);
 
         return 'fcb_local_acc_' . Str::uuid()->toString();
     }
@@ -95,6 +91,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
     {
         $header = FcbHeaderDTO::forPayment();
         $fromAccountNo = $this->getFromAccountNo($payment->currency);
+        $this->validateAccountInFcb($fromAccountNo);
         $transactionDate = $this->formatTransactionDate();
 
         $dto = new FcbIntPaymentRequestDTO(
@@ -182,6 +179,10 @@ final readonly class FcbProvider implements PaymentProviderInterface
     {
     }
 
+    /**
+     * Валидация нашего дебетового счёта (fromAccountNo) перед отправкой платежа.
+     * Проверяет что счёт существует и имеет статус 'A' (Active).
+     */
     private function validateAccountInFcb(string $accountId): void
     {
         $header = FcbHeaderDTO::forAccountValidation();
