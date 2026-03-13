@@ -72,8 +72,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
         PreparedPaymentContext $ctx
     ): string
     {
-        if (empty($ctx->accountNumber)) {
-            throw new BusinessException('FCB: Account number is required');
+        if (empty($ctx->accountNumber) && empty($ctx->iban)) {
+            throw new BusinessException('FCB: Account number or IBAN is required');
         }
 
         return 'fcb_local_acc_' . Str::uuid()->toString();
@@ -212,14 +212,19 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
     /**
      * Получить toAccountNo (счёт получателя).
+     * Принимает account_number или IBAN — FCB поддерживает оба формата в поле toAccountNo.
      */
     private function getToAccountNo(MagmaPaymentRequest $magma): string
     {
-        if (!$magma->payee_account_number) {
-            throw new BusinessException('FCB: Account number is required');
+        if (!empty($magma->payee_account_number)) {
+            return $magma->payee_account_number;
         }
 
-        return $magma->payee_account_number;
+        if (!empty($magma->payee_iban)) {
+            return $magma->payee_iban;
+        }
+
+        throw new BusinessException('FCB: Account number or IBAN is required');
     }
 
     private function getFromAccountNo(string $currency): string
