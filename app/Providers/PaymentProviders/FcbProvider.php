@@ -106,7 +106,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
             beneficiaryName: $this->truncate($magma->payee_name ?? '', 100),
             beneficiaryCountry: $magma->payee_address_country ?? '',
-            beneficiarySwiftCode: $magma->payee_swift_code ?? '',
+            beneficiarySwiftCode: $this->truncate($magma->payee_swift_code, 8),
             remarks1: $this->truncate($magma->full_reference ?? '', 10),
             remitPurpose: $this->extractRemitPurpose($magma->full_reference ?? ''),
             brCode: 'HEAD',
