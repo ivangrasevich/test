@@ -111,6 +111,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
             remitPurpose: $this->extractRemitPurpose($magma->full_reference ?? ''),
             brCode: 'HEAD',
             purpose: $payment->payment_reason,
+            remittanceInfo1: $magma->full_reference,
+            remittanceInfo2: $magma->full_reference,
 
             beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 35),
             beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 35),
