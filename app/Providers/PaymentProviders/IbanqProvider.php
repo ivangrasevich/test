@@ -182,7 +182,7 @@ final readonly class IbanqProvider implements PaymentProviderInterface
             ultimateDebtorCity: $magma->payer_address_city,
             ultimateDebtorCountry: $magma->payer_address_country,
             ultimateDebtorPostCode: $magma->payer_address_post_code,
-            ultimateDebtorIdentificationNumber: $magma->payer_business_profile_id,
+            ultimateDebtorIdentificationNumber: $magma->payer_iban,
         );
 
         return $this->ibanq->createThirdPartyPayment($dto);
