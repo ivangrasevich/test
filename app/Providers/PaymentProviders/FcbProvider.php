@@ -94,6 +94,8 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $this->validateAccountInFcb($fromAccountNo);
         $transactionDate = $this->formatTransactionDate();
 
+        $remittance = $this->splitRemittanceInfo($magma->full_reference);
+
         $dto = new FcbIntPaymentRequestDTO(
             header: $header,
             transactionNo: $this->transactionNo($payment),
@@ -104,19 +106,21 @@ final readonly class FcbProvider implements PaymentProviderInterface
             transactionCurrency: $payment->currency,
             toBranch: 'HEAD',
 
-            beneficiaryName: $this->truncate($magma->payee_name ?? '', 100),
-            beneficiaryCountry: $magma->payee_address_country ?? '',
+            beneficiaryName: $this->truncate($magma->payee_name, 100),
+            beneficiaryCountry: $magma->payee_address_country,
             beneficiarySwiftCode: $this->truncate($magma->payee_swift_code, 8),
-            remarks1: $this->truncate($magma->full_reference ?? '', 10),
-            remitPurpose: $this->extractRemitPurpose($magma->full_reference ?? ''),
+            remarks1: $this->truncate($magma->full_reference, 10),
+            remitPurpose: $this->truncate($magma->full_reference, 100),
             brCode: 'HEAD',
             purpose: $payment->payment_reason,
-            remittanceInfo1: $magma->full_reference,
-            remittanceInfo2: $magma->full_reference,
+            remittanceInfo1: $remittance[0],
+            remittanceInfo2: $remittance[1],
+            remittanceInfo3: $remittance[2],
+            remittanceInfo4: $remittance[3],
 
-            beneficiaryAddr1: $this->truncate($magma->payee_address_line1 ?? '', 35),
+            beneficiaryAddr1: $this->truncate($magma->payee_address_line1, 35),
             beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 35),
-            beneficiaryAddr3: $this->truncate($magma->payee_address_city ?? '', 35),
+            beneficiaryAddr3: $this->truncate($magma->payee_address_city, 35),
 
             chargeOption: 'OUR',
         );
@@ -258,9 +262,20 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return mb_substr($base, 0, 13);
     }
 
-    private function extractRemitPurpose(string $reference): string
+    /**
+     * Splits remittance info into up to 4 chunks of max 35 characters each (FCB spec: 4 × 35 = 140).
+     * Returns a 4-element array; unused slots are null.
+     */
+    private function splitRemittanceInfo(string $reference): array
     {
-        return $this->truncate($reference, 100);
+        $reference = mb_substr($reference, 0, 140);
+        $chunks = [];
+
+        for ($offset = 0; $offset < mb_strlen($reference); $offset += 35) {
+            $chunks[] = mb_substr($reference, $offset, 35);
+        }
+
+        return array_pad($chunks, 4, null);
     }
 
     private function truncate(string $value, int $maxLength): string
