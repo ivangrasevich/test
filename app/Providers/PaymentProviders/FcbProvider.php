@@ -10,6 +10,7 @@ use App\Models\Beneficiary;
 use Illuminate\Support\Str;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
+use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\Contracts\PaymentProviderInterface;
@@ -89,28 +90,38 @@ final readonly class FcbProvider implements PaymentProviderInterface
      */
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string
     {
+        $account = $payment->beneficiaryAccount;
+
+        if ($account === null) {
+            throw new BusinessException('Internal: Payment has no linked beneficiary account');
+        }
+
+        $beneficiary = $account->beneficiary;
+        /** @var BeneficiaryAddress|null $address */
+        $address = $beneficiary->addresses()->first();
+
         $header = FcbHeaderDTO::forPayment();
         $fromAccountNo = $this->getFromAccountNo($payment->currency);
         $this->validateAccountInFcb($fromAccountNo);
         $transactionDate = $this->formatTransactionDate();
 
-        $remittance = $this->splitRemittanceInfo($magma->full_reference);
+        $remittance = $this->splitRemittanceInfo($payment->full_reference);
 
         $dto = new FcbIntPaymentRequestDTO(
             header: $header,
             transactionNo: $this->transactionNo($payment),
             fromAccountNo: $fromAccountNo,
-            toAccountNo: $this->getToAccountNo($magma),
+            toAccountNo: $this->getToAccountNo($account),
             transactionAmount: $payment->amount / 100,
             transactionDate: $transactionDate,
             transactionCurrency: $payment->currency,
             toBranch: 'HEAD',
 
-            beneficiaryName: $this->truncate($magma->payee_name, 100),
-            beneficiaryCountry: $magma->payee_address_country,
-            beneficiarySwiftCode: $this->truncate($magma->payee_swift_code, 8),
-            remarks1: $this->truncate($magma->full_reference, 10),
-            remitPurpose: $this->truncate($magma->full_reference, 100),
+            beneficiaryName: $this->truncate($beneficiary->name, 100),
+            beneficiaryCountry: $address->country ?? '',
+            beneficiarySwiftCode: $this->truncate($account->swift_bic ?? '', 8),
+            remarks1: $this->truncate($payment->full_reference, 10),
+            remitPurpose: $this->truncate($payment->full_reference, 100),
             brCode: 'HEAD',
             purpose: $payment->payment_reason,
             remittanceInfo1: $remittance[0],
@@ -118,9 +129,9 @@ final readonly class FcbProvider implements PaymentProviderInterface
             remittanceInfo3: $remittance[2],
             remittanceInfo4: $remittance[3],
 
-            beneficiaryAddr1: $this->truncate($magma->payee_address_line1, 35),
-            beneficiaryAddr2: $this->truncate($magma->payee_address_line2 ?? '', 35),
-            beneficiaryAddr3: $this->truncate($magma->payee_address_city, 35),
+            beneficiaryAddr1: $this->truncate($address->address_line1 ?? '', 35),
+            beneficiaryAddr2: $this->truncate($address->address_line2 ?? '', 35),
+            beneficiaryAddr3: $this->truncate($address->city ?? '', 35),
 
             chargeOption: 'OUR',
         );
@@ -221,14 +232,14 @@ final readonly class FcbProvider implements PaymentProviderInterface
      * Получить toAccountNo (счёт получателя).
      * Принимает account_number или IBAN — FCB поддерживает оба формата в поле toAccountNo.
      */
-    private function getToAccountNo(MagmaPaymentRequest $magma): string
+    private function getToAccountNo(BeneficiaryAccount $account): string
     {
-        if (!empty($magma->payee_account_number)) {
-            return $magma->payee_account_number;
+        if (!empty($account->account_number)) {
+            return $account->account_number;
         }
 
-        if (!empty($magma->payee_iban)) {
-            return $magma->payee_iban;
+        if (!empty($account->iban)) {
+            return $account->iban;
         }
 
         throw new BusinessException('FCB: Account number or IBAN is required');
