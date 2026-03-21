@@ -34,6 +34,7 @@ class EmailVerificationMail extends Mailable
      */
     public function build()
     {
-        return $this->view('emails.email-verification', ['user' => $this->user]);
+        return $this->subject('Verify your email address')
+            ->view('emails.email-verification', ['user' => $this->user]);
     }
 }

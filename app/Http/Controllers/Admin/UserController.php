@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Role;
 use App\Models\User;
 use App\Enums\BankEnum;
+use Illuminate\Support\Str;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\RedirectResponse;
+use App\Jobs\SendEmailVerificationJob;
 use Illuminate\Contracts\View\Factory;
 use App\Exceptions\ModuleNotFoundException;
 use Illuminate\Contracts\Foundation\Application;
@@ -50,11 +52,14 @@ class UserController extends AdminController
         $inputs = $request->validated();
 
         $inputs['password'] = Hash::make($inputs['password']);
+        $inputs['email_verification_token'] = Str::random();
 
         /** @var User $user */
         $user = User::query()->create($inputs);
 
         $user->roles()->sync($inputs['roles']);
+
+        SendEmailVerificationJob::dispatch($user);
 
         $this->notify()->addCreated($this->module);
 
