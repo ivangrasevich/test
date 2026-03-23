@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Beneficiary;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
+use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\DTOs\Payment\PreparedPayeeAddress;
@@ -354,6 +355,88 @@ class FcbProviderTest extends TestCase
         $this->assertEquals($currentStatus, $localStatus);
     }
 
+    public function test_beneficiary_name_within_35_chars_uses_normal_address_mapping(): void
+    {
+        [$payment, $account, $beneficiary, $address] = $this->createPaymentWithBeneficiary(
+            name: 'Short Name',
+            addressLine1: '123 Main Street',
+            addressLine2: 'Suite 5',
+            city: 'Gaborone',
+        );
+
+        $capturedDto = null;
+
+        $this->mockRepository
+            ->shouldReceive('validateAccount')
+            ->once()
+            ->andReturn(new FcbAccountValidationResponseDTO(
+                isSuccess: true, message: 'OK', errorCode: '000',
+                accountName: 'Test', accountCurrencyCode: 'BWP',
+                branchId: '001', accountStatus: 'A',
+            ));
+
+        $this->mockRepository
+            ->shouldReceive('createIntPayment')
+            ->once()
+            ->with(Mockery::capture($capturedDto))
+            ->andReturn(new FcbPaymentResponseDTO(
+                isSuccess: true, message: null, errorCode: null,
+                paymentId: 'PAY_001', status: 'created',
+            ));
+
+        $this->provider->createPayment($payment, new MagmaPaymentRequest());
+
+        $payload = $capturedDto->toRequestPayload();
+        $details = $payload['data']['otherPaymentDetails'];
+
+        $this->assertEquals('Short Name', $details['beneficiaryName']);
+        $this->assertEquals('123 Main Street', $details['beneficiaryAddr1']);
+        $this->assertEquals('Suite 5', $details['beneficiaryAddr2']);
+        $this->assertEquals('Gaborone', $details['beneficiaryAddr3']);
+    }
+
+    public function test_beneficiary_name_over_35_chars_overflows_into_addr1(): void
+    {
+        $longName = 'Abcdefghijklmnopqrstuvwxyz1234567890XYZ'; // 39 chars
+
+        [$payment, $account, $beneficiary, $address] = $this->createPaymentWithBeneficiary(
+            name: $longName,
+            addressLine1: '456 Oak Avenue',
+            addressLine2: null,
+            city: 'Francistown',
+        );
+
+        $capturedDto = null;
+
+        $this->mockRepository
+            ->shouldReceive('validateAccount')
+            ->once()
+            ->andReturn(new FcbAccountValidationResponseDTO(
+                isSuccess: true, message: 'OK', errorCode: '000',
+                accountName: 'Test', accountCurrencyCode: 'BWP',
+                branchId: '001', accountStatus: 'A',
+            ));
+
+        $this->mockRepository
+            ->shouldReceive('createIntPayment')
+            ->once()
+            ->with(Mockery::capture($capturedDto))
+            ->andReturn(new FcbPaymentResponseDTO(
+                isSuccess: true, message: null, errorCode: null,
+                paymentId: 'PAY_002', status: 'created',
+            ));
+
+        $this->provider->createPayment($payment, new MagmaPaymentRequest());
+
+        $payload = $capturedDto->toRequestPayload();
+        $details = $payload['data']['otherPaymentDetails'];
+
+        $this->assertEquals(mb_substr($longName, 0, 35), $details['beneficiaryName']);
+        $this->assertEquals(mb_substr($longName, 35), $details['beneficiaryAddr1']);
+        $this->assertEquals('456 Oak Avenue', $details['beneficiaryAddr2']);
+        $this->assertEquals('Francistown', $details['beneficiaryAddr3']);
+    }
+
     public function test_update_beneficiary_does_nothing(): void
     {
         // FCB не поддерживает обновление бенефициаров, метод не должен бросать исключений
@@ -366,6 +449,44 @@ class FcbProviderTest extends TestCase
         // FCB не поддерживает обновление счетов, метод не должен бросать исключений
         $this->provider->updateBeneficiaryAccount('beneficiary_id', 'account_id', ['iban' => 'NEW_IBAN']);
         $this->assertTrue(true);
+    }
+
+    /**
+     * Builds a Payment with all Eloquent relations pre-loaded in memory (no DB).
+     * Returns [$payment, $account, $beneficiary, $address].
+     */
+    private function createPaymentWithBeneficiary(
+        string $name,
+        ?string $addressLine1,
+        ?string $addressLine2,
+        ?string $city,
+    ): array {
+        $address = new BeneficiaryAddress();
+        $address->address_line1 = $addressLine1;
+        $address->address_line2 = $addressLine2;
+        $address->city = $city ?? '';
+        $address->country = 'BW';
+
+        $beneficiary = new Beneficiary();
+        $beneficiary->name = $name;
+        // Fake the addresses relation as a collection
+        $beneficiary->setRelation('addresses', collect([$address]));
+
+        $account = new BeneficiaryAccount();
+        $account->account_number = '0001234567890';
+        $account->iban = null;
+        $account->swift_bic = 'FCBBWABW';
+        $account->setRelation('beneficiary', $beneficiary);
+
+        $payment = new Payment();
+        $payment->id = 1;
+        $payment->amount = 10000;
+        $payment->currency = 'BWP';
+        $payment->full_reference = 'REF001';
+        $payment->payment_reason = 'Services';
+        $payment->setRelation('beneficiaryAccount', $account);
+
+        return [$payment, $account, $beneficiary, $address];
     }
 
     private function createMockContext(

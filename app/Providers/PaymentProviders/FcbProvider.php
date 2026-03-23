@@ -98,7 +98,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
         $beneficiary = $account->beneficiary;
         /** @var BeneficiaryAddress|null $address */
-        $address = $beneficiary->addresses()->first();
+        $address = $beneficiary->addresses->first();
 
         $header = FcbHeaderDTO::forPayment();
         $fromAccountNo = $this->getFromAccountNo($payment->currency);
@@ -106,6 +106,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $transactionDate = $this->formatTransactionDate();
 
         $remittance = $this->splitRemittanceInfo($payment->full_reference);
+        $resolved = $this->resolveBeneficiaryNameAndAddress($beneficiary->name, $address);
 
         $dto = new FcbIntPaymentRequestDTO(
             header: $header,
@@ -117,7 +118,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
             transactionCurrency: $payment->currency,
             toBranch: 'HEAD',
 
-            beneficiaryName: $this->truncate($beneficiary->name, 100),
+            beneficiaryName: $resolved['name'],
             beneficiaryCountry: $address->country ?? '',
             beneficiarySwiftCode: $this->truncate($account->swift_bic ?? '', 8),
             remarks1: $this->truncate($payment->full_reference, 10),
@@ -129,9 +130,9 @@ final readonly class FcbProvider implements PaymentProviderInterface
             remittanceInfo3: $remittance[2],
             remittanceInfo4: $remittance[3],
 
-            beneficiaryAddr1: $this->truncate($address->address_line1 ?? '', 35),
-            beneficiaryAddr2: $this->truncate($address->address_line2 ?? '', 35),
-            beneficiaryAddr3: $this->truncate($address->city ?? '', 35),
+            beneficiaryAddr1: $resolved['addr1'],
+            beneficiaryAddr2: $resolved['addr2'],
+            beneficiaryAddr3: $resolved['addr3'],
 
             chargeOption: 'OUR',
         );
@@ -271,6 +272,36 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $base = 'TXN' . $payment->id;
 
         return mb_substr($base, 0, 13);
+    }
+
+    /**
+     * Per FCB spec: beneficiaryName max = 35 chars.
+     * If name > 35 chars, overflow (chars 36-70) goes into addr1,
+     * and the real address shifts to addr2 (address_line1) and addr3 (city).
+     * address_line2 is dropped in overflow case as only 2 address slots remain.
+     */
+    private function resolveBeneficiaryNameAndAddress(string $name, ?BeneficiaryAddress $address): array
+    {
+        $addr1Raw = $this->truncate($address->address_line1 ?? '', 35);
+        $addr2Raw = $this->truncate($address->address_line2 ?? '', 35);
+        $cityRaw = $this->truncate($address->city ?? '', 35);
+
+        if (mb_strlen($name) <= 35) {
+            return [
+                'name'  => $name,
+                'addr1' => $addr1Raw !== '' ? $addr1Raw : null,
+                'addr2' => $addr2Raw !== '' ? $addr2Raw : null,
+                'addr3' => $cityRaw !== '' ? $cityRaw  : null,
+            ];
+        }
+
+        // Name overflows 35 chars: put overflow in addr1, shift address to addr2/addr3
+        return [
+            'name'  => mb_substr($name, 0, 35),
+            'addr1' => mb_substr($name, 35, 35),
+            'addr2' => $addr1Raw !== '' ? $addr1Raw : null,
+            'addr3' => $cityRaw !== '' ? $cityRaw  : null,
+        ];
     }
 
     /**
