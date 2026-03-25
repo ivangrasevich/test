@@ -105,7 +105,7 @@ final readonly class FcbProvider implements PaymentProviderInterface
         $this->validateAccountInFcb($fromAccountNo);
         $transactionDate = $this->formatTransactionDate();
 
-        $remittance = $this->splitRemittanceInfo($payment->full_reference);
+        $remittance = $this->buildRemittanceInfo($payment->full_reference, $payment->payment_reason);
         $resolved = $this->resolveBeneficiaryNameAndAddress($beneficiary->name, $address);
 
         $dto = new FcbIntPaymentRequestDTO(
@@ -305,16 +305,26 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * Splits remittance info into up to 4 chunks of max 35 characters each (FCB spec: 4 × 35 = 140).
+     * Fills remittanceInfo1-4 slots (each max 35 chars) with full_reference first,
+     * then payment_reason in the remaining slots.
+     *
+     * Example: full_reference="08-Financial Account" → slot 1
+     *          payment_reason="970 - Transfer of funds between accounts…" → slots 2-4
+     *
      * Returns a 4-element array; unused slots are null.
      */
-    private function splitRemittanceInfo(string $reference): array
+    private function buildRemittanceInfo(string $fullReference, ?string $paymentReason): array
     {
-        $reference = mb_substr($reference, 0, 140);
         $chunks = [];
 
-        for ($offset = 0; $offset < mb_strlen($reference); $offset += 35) {
-            $chunks[] = mb_substr($reference, $offset, 35);
+        foreach ([$fullReference, $paymentReason ?? ''] as $text) {
+            if ($text === '' || count($chunks) >= 4) {
+                continue;
+            }
+
+            for ($offset = 0; $offset < mb_strlen($text) && count($chunks) < 4; $offset += 35) {
+                $chunks[] = mb_substr($text, $offset, 35);
+            }
         }
 
         return array_pad($chunks, 4, null);
