@@ -304,26 +304,23 @@ final readonly class FcbProvider implements PaymentProviderInterface
         ];
     }
 
-    /**
-     * Fills remittanceInfo1-4 slots (each max 35 chars) with full_reference first,
-     * then payment_reason in the remaining slots.
-     *
-     * Example: full_reference="08-Financial Account" → slot 1
-     *          payment_reason="970 - Transfer of funds between accounts…" → slots 2-4
+    /*
+     * Fills remittanceInfo1-4 slots (each max 35 chars).
+     * Format: payment_reason + " " + full_reference, split into 35-char chunks.
+     * Maximum 4 × 35 = 140 chars total.
      *
      * Returns a 4-element array; unused slots are null.
      */
     private function buildRemittanceInfo(string $fullReference, ?string $paymentReason): array
     {
+        $parts = array_filter([$paymentReason, $fullReference], fn ($s) => $s !== null && $s !== '');
+        $combined = mb_substr(implode(' ', $parts), 0, 140);
+
         $chunks = [];
-
-        foreach ([$fullReference, $paymentReason ?? ''] as $text) {
-            if ($text === '' || count($chunks) >= 4) {
-                continue;
-            }
-
-            for ($offset = 0; $offset < mb_strlen($text) && count($chunks) < 4; $offset += 35) {
-                $chunks[] = mb_substr($text, $offset, 35);
+        for ($offset = 0; $offset < mb_strlen($combined) && count($chunks) < 4; $offset += 35) {
+            $chunk = trim(mb_substr($combined, $offset, 35));
+            if ($chunk !== '') {
+                $chunks[] = $chunk;
             }
         }
 
