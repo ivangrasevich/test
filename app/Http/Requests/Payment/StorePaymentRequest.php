@@ -27,6 +27,7 @@ class StorePaymentRequest extends FormRequest
 
             'data.full_reference' => ['required', 'string', 'max:1024'],
             'data.payment_purpose_code' => ['nullable', 'string'],
+            'data.payment_purpose_description' => ['nullable', 'string', 'max:200'],
             'data.created_at' => ['nullable', 'date'],
 
             'data.beneficiary_account_id' => ['nullable', 'string', 'max:90'],
