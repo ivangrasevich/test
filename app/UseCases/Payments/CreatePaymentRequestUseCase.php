@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use App\Enums\BankEnum;
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
 use App\Enums\PaymentStatusEnum;
@@ -41,7 +42,7 @@ class CreatePaymentRequestUseCase
             $payment->type = 'payout';
             $payment->provider = $dto->provider;
             $payment->full_reference = $dto->full_reference;
-            $payment->payment_reason = $dto->payment_purpose_code;
+            $payment->payment_reason = $this->buildPaymentReason($dto);
             $payment->status = PaymentStatusEnum::NEW->value;
             $payment->save();
 
@@ -49,6 +50,20 @@ class CreatePaymentRequestUseCase
 
             return $payment;
         });
+    }
+
+    private function buildPaymentReason(ClientPaymentRequestData $dto): ?string
+    {
+        if ($dto->provider !== BankEnum::FCB->value) {
+            return $dto->payment_purpose_code;
+        }
+
+        $parts = array_filter(
+            [$dto->payment_purpose_code, $dto->payment_purpose_description],
+            fn(?string $s) => $s !== null && $s !== '',
+        );
+
+        return $parts !== [] ? implode(' ', $parts) : null;
     }
 
     /**
@@ -59,6 +74,7 @@ class CreatePaymentRequestUseCase
         $magma->amount = $this->toMinorUnits($dto->amount);
         $magma->currency = $dto->currency;
         $magma->full_reference = $dto->full_reference;
+        $magma->payment_purpose_description = $dto->payment_purpose_description;
         $magma->created_at_magma = $this->parseDateTime($dto->created_at);
 
         $magma->external_beneficiary_account_id = $dto->beneficiary_account_id;
