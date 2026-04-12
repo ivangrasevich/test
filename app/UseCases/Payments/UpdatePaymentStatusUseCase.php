@@ -6,26 +6,34 @@ namespace App\UseCases\Payments;
 
 use Throwable;
 use App\Models\Payment;
+use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 
 final readonly class UpdatePaymentStatusUseCase
 {
     public function __construct(
         private PaymentProviderFactory $providerFactory,
-    )
-    {
+    ) {
     }
 
     public function execute(Payment $payment): void
     {
-        if (empty($payment->external_payment_id)) {
+        $externalId = $payment->external_payment_id;
+
+        if ($externalId === null || $externalId === '') {
             return;
         }
 
-        $provider = $this->providerFactory->forPayment($payment->provider);
+        $payment->loadMissing('client');
+
+        if ($payment->client === null) {
+            throw new BusinessException("Payment [{$payment->id}] has no associated client.");
+        }
+
+        $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
 
         try {
-            $bankStatus = $provider->getPaymentStatus($payment->external_payment_id);
+            $bankStatus = $provider->getPaymentStatus($externalId);
         } catch (Throwable $e) {
             return;
         }

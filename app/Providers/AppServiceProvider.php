@@ -10,74 +10,31 @@ use App\Observers\PaymentObserver;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use App\Services\PaymentProviderFactory;
-use App\HttpRepositories\FCB\FcbHttpRepository;
-use App\Providers\PaymentProviders\FcbProvider;
-use App\Providers\PaymentProviders\IbanqProvider;
-use App\HttpRepositories\Ibanq\IbanqHttpRepository;
 use App\HttpRepositories\Magma\MagmaHttpRepository;
-use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
-use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     *
-     * @return void
-     */
-    public function register()
+    public function register(): void
     {
-        $this->app->bind(IbanqHttpRepositoryInterface::class, static function ($app) {
-            return new IbanqHttpRepository();
-        });
-
-        $this->app->bind(MagmaHttpRepositoryInterface::class, static function ($app) {
+        // MagmaHttpRepository используется для нотификаций — биндим глобально,
+        // так как у него нет per-client credentials.
+        $this->app->bind(MagmaHttpRepositoryInterface::class, static function () {
             return new MagmaHttpRepository();
         });
 
-        $this->app->bind(FcbHttpRepositoryInterface::class, static function ($app) {
-            return new FcbHttpRepository();
-        });
+        // PaymentProviderFactory — singleton, создаёт провайдеры через forClient().
+        // IbanqHttpRepository и FcbHttpRepository больше не биндятся глобально:
+        // они создаются фабрикой с per-client credentials из ClientProviderConfig.
+        $this->app->singleton(PaymentProviderFactory::class);
 
-        // Payment Providers
-        $this->app->bind(IbanqProvider::class, function ($app) {
-            return new IbanqProvider(
-                $app->make(IbanqHttpRepositoryInterface::class)
-            );
-        });
-
-        $this->app->bind(FcbProvider::class, function ($app) {
-            return new FcbProvider(
-                $app->make(FcbHttpRepositoryInterface::class)
-            );
-        });
-
-        // Payment Provider Factory
-        $this->app->singleton(PaymentProviderFactory::class, function ($app) {
-            return new PaymentProviderFactory($app);
-        });
-
-        $this->singleton();
+        $this->app->singleton(RegisterService::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     *
-     * @return void
-     */
     public function boot(): void
     {
         Payment::observe(PaymentObserver::class);
 
         Schema::defaultStringLength(191);
-    }
-
-    /**
-     * @return void
-     */
-    private function singleton(): void
-    {
-        $this->app->singleton(RegisterService::class);
     }
 }

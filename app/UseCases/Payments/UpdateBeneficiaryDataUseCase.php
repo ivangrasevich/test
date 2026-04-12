@@ -26,7 +26,7 @@ class UpdateBeneficiaryDataUseCase
             throw new RuntimeException('Payment is not on ON_REVIEW status.');
         }
 
-        $payment->load('beneficiaryAccount.beneficiary.addresses');
+        $payment->load('beneficiaryAccount.beneficiary.addresses', 'client');
 
         /** @var Beneficiary|null $beneficiary */
         $beneficiary = $payment->beneficiaryAccount?->beneficiary;
@@ -44,10 +44,12 @@ class UpdateBeneficiaryDataUseCase
             ]);
         }
 
-        // Получаем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment->provider);
+        if ($payment->client === null) {
+            throw new RuntimeException('Payment has no associated client.');
+        }
 
-        /** @var BeneficiaryAddress $address */
+        $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
+
         $originalStatus = $payment->status;
 
         DB::transaction(function () use ($payment, $beneficiary, $address, $dto, $originalStatus, $provider): void {
@@ -84,7 +86,7 @@ class UpdateBeneficiaryDataUseCase
         Beneficiary $beneficiary,
         BeneficiaryAddress $address
     ): array {
-        $root = ['name' => $beneficiary->name, ];
+        $root = ['name' => $beneficiary->name];
 
         $root['address'] = [
             'addressLine1' => $address->address_line1,

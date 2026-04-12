@@ -4,29 +4,35 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Client;
 use App\Enums\BankEnum;
-use App\Models\Payment;
+use App\Models\ClientProviderConfig;
+use App\Exceptions\BusinessException;
 use App\Contracts\PaymentProviderInterface;
-use Illuminate\Contracts\Container\Container;
+use App\HttpRepositories\FCB\FcbHttpRepository;
 use App\Providers\PaymentProviders\FcbProvider;
 use App\Providers\PaymentProviders\IbanqProvider;
+use App\HttpRepositories\Ibanq\IbanqHttpRepository;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
- * Фабрика для создания провайдеров платежей.
+ * Фабрика провайдеров платежей с поддержкой мультитенантности.
  *
- * Определяет, какой провайдер использовать на основе поля provider в Payment.
+ * Для каждого клиента создаётся провайдер с его собственными credentials,
+ * загруженными из client_provider_configs. Credentials расшифровываются
+ * через Crypt::decrypt() внутри ClientProviderConfig::getDecryptedCredentials().
+ *
+ * Важно: каждый вызов forClient() создаёт новый экземпляр провайдера.
+ * OAuth-токены IBANQ кэшируются per-client по ключу 'ibanq-token-{slug}'.
  */
-final readonly class PaymentProviderFactory
+final class PaymentProviderFactory
 {
-    public function __construct(
-        private Container $container,
-    ) {
-    }
-
     /**
-     * Получить провайдер по модели Payment.
+     * Создать провайдер для конкретного клиента и указанного банка.
+     *
+     * @throws BusinessException если для клиента нет активного конфига провайдера
      */
-    public function forPayment(string $provider): PaymentProviderInterface
+    public function forClient(Client $client, string $provider): PaymentProviderInterface
     {
         $bank = BankEnum::tryFrom($provider);
 
@@ -34,17 +40,35 @@ final readonly class PaymentProviderFactory
             throw new \InvalidArgumentException("Unknown payment provider: '{$provider}'");
         }
 
-        return $this->make($bank);
-    }
+        try {
+            /** @var ClientProviderConfig $config */
+            $config = ClientProviderConfig::query()
+                ->where('client_id', $client->id)
+                ->where('provider', $bank->value)
+                ->where('is_active', true)
+                ->firstOrFail();
+        } catch (ModelNotFoundException) {
+            throw new BusinessException(
+                "No active provider config found for client [{$client->slug}] and provider [{$bank->value}]."
+            );
+        }
 
-    /**
-     * Получить провайдер по явному указанию банка.
-     */
-    public function make(BankEnum $bank): PaymentProviderInterface
-    {
+        $credentials = $config->getDecryptedCredentials();
+
         return match ($bank) {
-            BankEnum::IBANQ => $this->container->make(IbanqProvider::class),
-            BankEnum::FCB => $this->container->make(FcbProvider::class),
+            BankEnum::IBANQ => new IbanqProvider(
+                new IbanqHttpRepository(
+                    credentials: $credentials,
+                    // Изолированный кэш токена для каждого клиента
+                    tokenCacheKey: "ibanq-token-{$client->slug}",
+                )
+            ),
+            BankEnum::FCB => new FcbProvider(
+                fcbRepository: new FcbHttpRepository(
+                    credentials: $credentials,
+                ),
+                debitAccounts: $credentials['debit_accounts'] ?? [],
+            ),
         };
     }
 }

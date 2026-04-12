@@ -23,7 +23,8 @@ class PermissionSeeder extends Seeder
             PermissionHelper::make('variables'),
             PermissionHelper::make('wallet'),
             PermissionHelper::make('payments'),
-    );
+            PermissionHelper::make('clients'),
+        );
 
         // Повторно безопасно: создаём только отсутствующие
         foreach ($permissions as $title) {

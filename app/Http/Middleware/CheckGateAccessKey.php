@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
 use Closure;
+use App\Models\Client;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,13 +21,16 @@ class CheckGateAccessKey
             ], 403);
         }
 
-        $validKey = config('services.gate.access_key');
+        $client = Client::findByRawKey($providedKey);
 
-        if (!hash_equals($validKey, $providedKey)) {
+        if ($client === null) {
             return response()->json([
                 'message' => 'Forbidden: invalid access key',
             ], 403);
         }
+
+        // Пробрасываем клиента в request для контроллера и UseCase
+        $request->attributes->set('client', $client);
 
         return $next($request);
     }

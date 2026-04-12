@@ -17,18 +17,25 @@ final class PaymentObserver
             return;
         }
 
-        $new = $payment->status;
-        $newStatus = PaymentStatusEnum::tryFrom($new);
+        $newStatus = PaymentStatusEnum::tryFrom($payment->status);
 
         if (!$newStatus || !$newStatus->isNotify()) {
             return;
         }
 
-        $payment->loadMissing('magmaPaymentRequest');
-        app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(NotifyPaymentStatusRequestDTO::from([
-            'transaction_id'     => $payment->magmaPaymentRequest->transaction_id,
-            'status'            => $payment->status,
-            'origin'            => $payment->magmaPaymentRequest->origin,
-        ]));
+        $payment->loadMissing('magmaPaymentRequest', 'client');
+
+        $settings = $payment->client !== null ? ($payment->client->settings ?? []) : [];
+
+        app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(
+            NotifyPaymentStatusRequestDTO::from([
+                'transaction_id'       => $payment->magmaPaymentRequest->transaction_id,
+                'status'               => $payment->status,
+                'origin'               => $payment->magmaPaymentRequest->origin,
+                // Fallback на старый хардкод если настройки не заданы
+                'webhook_path'         => $settings['webhook_path'] ?? 'api/en-GB/v1/banking/integrations/webhook/ifx',
+                'webhook_access_token' => $settings['webhook_access_token'] ?? config('services.magma.access_key'),
+            ])
+        );
     }
 }

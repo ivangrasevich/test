@@ -10,6 +10,8 @@ final class PreparedPaymentContext extends Data
 {
     public function __construct(
         public int $paymentId,
+        // ID тенанта — используется для изоляции бенефициаров по клиенту
+        public int $clientId,
 
         // Тип бенефициара: что пришло из Magma (COMPANY / INDIVIDUAL и т.п.)
         public string $profileType,

@@ -345,6 +345,14 @@ return [
                     'key'    => 'two-factor',
                     'active' => ['admin/two-factor*'],
                 ],
+                [
+                    'text'   => 'Clients',
+                    'url'    => 'admin/clients',
+                    'icon'   => 'fas fa-building',
+                    'can'    => 'clients_access',
+                    'key'    => 'clients',
+                    'active' => ['admin/clients*'],
+                ],
             ],
         ],
         [

@@ -22,10 +22,16 @@ use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
 
 final readonly class FcbProvider implements PaymentProviderInterface
 {
+    /**
+     * @param FcbHttpRepositoryInterface $fcbRepository
+     * @param array $debitAccounts  Дебетовые счета по валютам, например:
+     *                              ['ZAR' => '000...', 'EUR' => '000...', ...]
+     *                              Берутся из credentials клиента (не из config()).
+     */
     public function __construct(
         private FcbHttpRepositoryInterface $fcbRepository,
-    )
-    {
+        private array $debitAccounts,
+    ) {
     }
 
     public function getProvider(): BankEnum
@@ -33,46 +39,28 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return BankEnum::FCB;
     }
 
-    /**
-     * FCB не поддерживает поиск бенефициаров через API.
-     */
     public function searchBeneficiary(PreparedPaymentContext $ctx): ?array
     {
         return null;
     }
 
-    /**
-     * FCB не имеет API для создания бенефициаров.
-     * Генерируем локальный идентификатор.
-     */
     public function createBeneficiary(PreparedPaymentContext $ctx): string
     {
         return 'fcb_local_' . Str::uuid()->toString();
     }
 
-    /**
-     * FCB не поддерживает поиск счетов бенефициаров через API.
-     */
     public function searchBeneficiaryAccount(
         Beneficiary $beneficiary,
         PreparedPaymentContext $ctx
-    ): ?array
-    {
+    ): ?array {
         return null;
     }
 
-    /**
-     * Создание счёта бенефициара.
-     *
-     * FCB не имеет API для валидации счёта получателя.
-     * Генерируем локальный идентификатор.
-     */
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
         PreparedPaymentContext $ctx
-    ): string
-    {
+    ): string {
         if (empty($ctx->accountNumber) && empty($ctx->iban)) {
             throw new BusinessException('FCB: Account number or IBAN is required');
         }
@@ -80,14 +68,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return 'fcb_local_acc_' . Str::uuid()->toString();
     }
 
-    /**
-     * Создание INT платежа в FCB.
-     *
-     * Вызывается на этапе Approve.
-     * Формирует полный payload согласно документации MAGMAH2H (pages 10-13).
-     *
-     * @throws BusinessException
-     */
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string
     {
         $account = $payment->beneficiaryAccount;
@@ -153,21 +133,11 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return $response->paymentId;
     }
 
-    /**
-     * Получение статуса платежа через FCB H2HTRANINQUIRY API.
-     *
-     * Per FCB spec (page 19-20):
-     * - Success response means payment was found and processed
-     * - Failure response means payment not found or error occurred
-     */
     public function getPaymentStatus(string $externalPaymentId): string
     {
         return PaymentStatusEnum::APPROVED->value;
     }
 
-    /**
-     * Маппинг статуса FCB на локальный статус.
-     */
     public function mapBankStatusToLocal(string $bankStatus, string $currentLocalStatus): string
     {
         $bankStatus = strtolower($bankStatus);
@@ -180,28 +150,28 @@ final readonly class FcbProvider implements PaymentProviderInterface
         };
     }
 
-    /**
-     * FCB не поддерживает обновление бенефициаров.
-     */
     public function updateBeneficiary(string $externalBeneficiaryId, array $payload): void
     {
     }
 
-    /**
-     * FCB не поддерживает обновление счетов бенефициаров.
-     */
     public function updateBeneficiaryAccount(
         string $externalBeneficiaryId,
         string $externalAccountId,
         array $payload
-    ): void
-    {
+    ): void {
     }
 
     /**
-     * Валидация нашего дебетового счёта (fromAccountNo) перед отправкой платежа.
-     * Проверяет что счёт существует и имеет статус 'A' (Active).
+     * Публичная обёртка для валидации FCB-счёта.
+     * Используется в RetryAccountValidationUseCase.
+     *
+     * @throws BusinessException
      */
+    public function validateAccount(string $accountId): void
+    {
+        $this->validateAccountInFcb($accountId);
+    }
+
     private function validateAccountInFcb(string $accountId): void
     {
         $header = FcbHeaderDTO::forAccountValidation();
@@ -229,10 +199,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
         }
     }
 
-    /**
-     * Получить toAccountNo (счёт получателя).
-     * Принимает account_number или IBAN — FCB поддерживает оба формата в поле toAccountNo.
-     */
     private function getToAccountNo(BeneficiaryAccount $account): string
     {
         if (!empty($account->account_number)) {
@@ -246,19 +212,22 @@ final readonly class FcbProvider implements PaymentProviderInterface
         throw new BusinessException('FCB: Account number or IBAN is required');
     }
 
+    /**
+     * Возвращает дебетовый счёт для указанной валюты.
+     * Счета берутся из credentials клиента (а не из config()).
+     *
+     * @throws BusinessException если валюта не настроена
+     */
     private function getFromAccountNo(string $currency): string
     {
         $currency = strtoupper($currency);
-        $debitAccounts = config('services.fcb.debit_accounts', []);
 
-        // Проверяем наличие счёта для указанной валюты
-        if (isset($debitAccounts[$currency]) && !empty($debitAccounts[$currency])) {
-            return $debitAccounts[$currency];
+        if (isset($this->debitAccounts[$currency]) && !empty($this->debitAccounts[$currency])) {
+            return $this->debitAccounts[$currency];
         }
 
         throw new BusinessException(
-            "FCB: No debit account configured for currency {$currency}. " .
-            "Please configure FCB_DEBIT_ACCOUNT_{$currency} in environment."
+            "FCB: No debit account configured for currency {$currency}."
         );
     }
 
@@ -274,12 +243,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return mb_substr($base, 0, 13);
     }
 
-    /**
-     * Per FCB spec: beneficiaryName max = 35 chars.
-     * If name > 35 chars, overflow (chars 36-70) goes into addr1,
-     * and the real address shifts to addr2 (address_line1) and addr3 (city).
-     * address_line2 is dropped in overflow case as only 2 address slots remain.
-     */
     private function resolveBeneficiaryNameAndAddress(string $name, ?BeneficiaryAddress $address): array
     {
         $addr1Raw = $this->truncate($address->address_line1 ?? '', 35);
@@ -295,7 +258,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
             ];
         }
 
-        // Name overflows 35 chars: put overflow in addr1, shift address to addr2/addr3
         return [
             'name'  => mb_substr($name, 0, 35),
             'addr1' => mb_substr($name, 35, 35),
@@ -304,13 +266,6 @@ final readonly class FcbProvider implements PaymentProviderInterface
         ];
     }
 
-    /*
-     * Fills remittanceInfo1-4 slots (each max 35 chars).
-     * Format: payment_reason + " " + full_reference, split into 35-char chunks.
-     * Maximum 4 × 35 = 140 chars total.
-     *
-     * Returns a 4-element array; unused slots are null.
-     */
     private function buildRemittanceInfo(string $fullReference, ?string $paymentReason): array
     {
         $parts = array_filter([$paymentReason, $fullReference], fn ($s) => $s !== null && $s !== '');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UseCases\Payments;
 
+use App\Models\Client;
 use App\Enums\BankEnum;
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
@@ -16,9 +17,9 @@ use App\DTOs\Payment\ClientPaymentRequestData;
 
 class CreatePaymentRequestUseCase
 {
-    public function execute(ClientPaymentRequestData $dto): Payment
+    public function execute(ClientPaymentRequestData $dto, Client $client): Payment
     {
-        return DB::transaction(function () use ($dto): Payment {
+        return DB::transaction(function () use ($dto, $client): Payment {
             $exists = MagmaPaymentRequest::query()
                 ->where('transaction_id', $dto->transaction_id)
                 ->exists();
@@ -28,6 +29,7 @@ class CreatePaymentRequestUseCase
             }
 
             $magma = new MagmaPaymentRequest();
+            $magma->client_id = $client->id;
             $magma->transaction_id = $dto->transaction_id;
             $magma->unique_reference = $dto->unique_reference;
             $magma->status = PaymentStatusEnum::NEW->value;
@@ -36,6 +38,7 @@ class CreatePaymentRequestUseCase
             $magma->save();
 
             $payment = new Payment();
+            $payment->client_id = $client->id;
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
@@ -66,9 +69,6 @@ class CreatePaymentRequestUseCase
         return $parts !== [] ? implode(' ', $parts) : null;
     }
 
-    /**
-     * Заполняет/обновляет модель MagmaPaymentRequest из DTO.
-     */
     private function fillMagmaPaymentRequest(MagmaPaymentRequest $magma, ClientPaymentRequestData $dto): void
     {
         $magma->amount = $this->toMinorUnits($dto->amount);
@@ -101,7 +101,7 @@ class CreatePaymentRequestUseCase
         $magma->payee_second_name = $payee->second_name;
         $magma->payee_bank_country = $payee->bank_country;
         $magma->payee_profile_type = $payee->profile_type;
-        $magma->payee_account_holder = $payee->name; //name тк от магмы холдер идет не полный
+        $magma->payee_account_holder = $payee->name;
         $magma->payee_account_number = $payee->account_number;
         $magma->payee_beneficiary_id = $payee->beneficiary_id;
         $magma->payee_account_holder_2 = $payee->account_holder_2;
@@ -112,7 +112,6 @@ class CreatePaymentRequestUseCase
         $magma->payee_country_of_incorporation = $payee->country_of_incorporation;
         $magma->payee_correspondent_bank_account = $payee->correspondent_bank_account;
 
-        // --- PAYER ---
         $payer = $dto->payer;
 
         $magma->payer_iban = $payer->iban;
@@ -150,17 +149,11 @@ class CreatePaymentRequestUseCase
         $magma->beneficiary_registry_updated_at = Carbon::parse($registry->updated_at);
     }
 
-    /**
-     * Конвертация суммы в минимальные единицы (для BIGINT в БД).
-     */
     private function toMinorUnits(float $amount): int
     {
         return (int) round($amount * 100);
     }
 
-    /**
-     * Безопасный парсинг datetime-строк из Magma (для nullable-полей).
-     */
     private function parseDateTime(?string $value): ?Carbon
     {
         if (empty($value)) {
@@ -178,7 +171,6 @@ class CreatePaymentRequestUseCase
     {
         $street = trim($addressLine1);
 
-        // remove symbols not allowed
         $street = preg_replace(
             '/[^0-9\p{L} \/\-?:().,\'+!#$%&*=^_`{|}~";<>@\[\]\\\\]/u',
             '',
@@ -187,7 +179,6 @@ class CreatePaymentRequestUseCase
 
         $street = preg_replace('/\s+/u', ' ', trim($street)) ?? trim($street);
 
-        // if too long: remove comma-separated parts from the end
         while (mb_strlen($street) > 33 && str_contains($street, ',')) {
             $pos = mb_strrpos($street, ',');
             if (!$pos) {
@@ -197,7 +188,6 @@ class CreatePaymentRequestUseCase
             $street = preg_replace('/\s+/u', ' ', $street) ?? $street;
         }
 
-        // last resort
         if (mb_strlen($street) > 33) {
             $street = mb_substr($street, 0, 33);
         }

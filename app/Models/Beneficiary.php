@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * App\Models\Beneficiary.
  *
  * @property int $id
+ * @property int|null $client_id
  *
  * @property string|null $beneficiary_id
  *
@@ -41,6 +42,7 @@ class Beneficiary extends Model
     use HasFactory;
 
     protected $fillable = [
+        'client_id',
         'beneficiary_id',
 
         'beneficiary_type',

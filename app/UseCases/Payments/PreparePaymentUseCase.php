@@ -14,6 +14,7 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
+use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
@@ -30,14 +31,13 @@ readonly class PreparePaymentUseCase
     {
         /** @var Payment|null $payment */
         $payment = Payment::query()
-            ->with('magmaPaymentRequest', 'beneficiaryAccount')
+            ->with('magmaPaymentRequest', 'beneficiaryAccount', 'client')
             ->find($paymentId);
 
         if ($payment === null) {
             return;
         }
 
-        // Обрабатываем только NEW / FAILED
         if (!in_array($payment->status, [
             PaymentStatusEnum::NEW->value,
             PaymentStatusEnum::FAILED->value,
@@ -45,7 +45,6 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        // Если уже есть external_payment_id — считаем, что платёж уже создан
         if (!empty($payment->external_payment_id)) {
             return;
         }
@@ -59,10 +58,13 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        // Определяем провайдера для этого платежа
-        $provider = $this->providerFactory->forPayment($payment->provider);
+        if ($payment->client === null) {
+            throw new BusinessException("Payment [{$payment->id}] has no associated client.");
+        }
 
-        // Переводим Payment в PREPARING
+        // Провайдер создаётся с credentials конкретного клиента
+        $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
+
         $payment->status = PaymentStatusEnum::PREPARING->value;
         $payment->save();
 
@@ -92,7 +94,6 @@ readonly class PreparePaymentUseCase
                 throw $e;
             }
 
-            // 4. Перевод оплаты на статус ON_REVIEW чтобы дальше решал админ
             $payment->beneficiary_account_id = $beneficiaryAccount->id;
             $payment->status = PaymentStatusEnum::ON_REVIEW->value;
             $payment->save();
@@ -163,6 +164,7 @@ readonly class PreparePaymentUseCase
 
         return new PreparedPaymentContext(
             paymentId: $payment->id,
+            clientId: $payment->client_id ?? throw new BusinessException("Payment [{$payment->id}] has no client_id."),
             profileType: $profileType,
             payeeName: $fullName,
             payeeFirstName: $firstName,
@@ -220,7 +222,9 @@ readonly class PreparePaymentUseCase
         PaymentProviderInterface $provider,
         PreparedPaymentContext $ctx
     ): Beneficiary {
+        // Поиск строго по клиенту — исключает смешение данных между клиентами
         $beneficiary = Beneficiary::query()
+            ->where('client_id', $ctx->clientId)
             ->where('unique_reference', $ctx->uniqueReference)
             ->where('provider', $provider->getProvider()->value)
             ->first();
@@ -261,8 +265,9 @@ readonly class PreparePaymentUseCase
         $remote = $provider->searchBeneficiary($ctx);
 
         if ($remote !== null) {
-            // если уже есть локальный с этим beneficiary_id — используем его
+            // Проверяем существующего по beneficiary_id строго в рамках клиента
             $existing = Beneficiary::query()
+                ->where('client_id', $ctx->clientId)
                 ->where('beneficiary_id', $remote['id'])
                 ->where('provider', $provider->getProvider()->value)
                 ->first();
@@ -272,6 +277,7 @@ readonly class PreparePaymentUseCase
             }
 
             $beneficiary = new Beneficiary();
+            $beneficiary->client_id = $ctx->clientId;
             $beneficiary->beneficiary_type = $ctx->profileType;
             $beneficiary->provider = $provider->getProvider()->value;
             $beneficiary->first_names = $ctx->payeeFirstName;
@@ -303,6 +309,7 @@ readonly class PreparePaymentUseCase
         PreparedPaymentContext $ctx
     ): Beneficiary {
         $beneficiary = new Beneficiary();
+        $beneficiary->client_id = $ctx->clientId;
         $beneficiary->beneficiary_type = $ctx->profileType;
         $beneficiary->provider = $provider->getProvider()->value;
         $beneficiary->first_names = $ctx->payeeFirstName;
@@ -386,11 +393,13 @@ readonly class PreparePaymentUseCase
         $query = BeneficiaryAccount::query()
             ->where('beneficiary_id', $beneficiary->id)
             ->where('currency', $ctx->currency);
+
         if (!empty($ctx->iban)) {
             $query->where('iban', $ctx->iban);
         } else {
             $query->where('account_number', $ctx->accountNumber);
         }
+
         $account = $query->first();
 
         if ($account !== null) {
@@ -423,7 +432,6 @@ readonly class PreparePaymentUseCase
 
             return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
         } catch (IbanqBeneficiaryDeletedException) {
-            // Beneficiary was deleted on IBANQ side — reset local state and re-create both
             $beneficiary->beneficiary_id = null;
             $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
             $beneficiary->save();
