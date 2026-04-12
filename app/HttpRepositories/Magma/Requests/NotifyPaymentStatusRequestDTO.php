@@ -12,5 +12,19 @@ final class NotifyPaymentStatusRequestDTO extends Data
         public string $transaction_id,
         public string $status,
         public string $origin,
+        public string $webhook_path,
+        public string $webhook_access_token,
     ) {}
+
+    /**
+     * Только данные для тела запроса — без служебных полей маршрутизации.
+     */
+    public function toPayload(): array
+    {
+        return [
+            'transaction_id' => $this->transaction_id,
+            'status'         => $this->status,
+            'origin'         => $this->origin,
+        ];
+    }
 }

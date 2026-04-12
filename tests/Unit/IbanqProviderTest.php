@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use Mockery;
 use Tests\TestCase;
 use App\Enums\BankEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Providers\PaymentProviders\IbanqProvider;
+use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 
 class IbanqProviderTest extends TestCase
 {
@@ -16,7 +18,16 @@ class IbanqProviderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->provider = app(IbanqProvider::class);
+        // IbanqHttpRepository более не биндится глобально в контейнере —
+        // создаём провайдер напрямую с мок-репозиторием.
+        $mockRepo = Mockery::mock(IbanqHttpRepositoryInterface::class);
+        $this->provider = new IbanqProvider($mockRepo);
+    }
+
+    protected function tearDown(): void
+    {
+        Mockery::close();
+        parent::tearDown();
     }
 
     public function test_get_provider_returns_ibanq(): void

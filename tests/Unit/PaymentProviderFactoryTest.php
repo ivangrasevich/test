@@ -6,79 +6,16 @@ namespace Tests\Unit;
 
 use Tests\TestCase;
 use App\Enums\BankEnum;
-use App\Models\Payment;
-use App\Services\PaymentProviderFactory;
-use App\Providers\PaymentProviders\FcbProvider;
-use App\Providers\PaymentProviders\IbanqProvider;
 
+/**
+ * Тесты фабрики провайдеров.
+ *
+ * PaymentProviderFactory::forClient() требует БД (ClientProviderConfig),
+ * поэтому здесь тестируем только BankEnum — лежащую в основе логику выбора провайдера.
+ * Интеграционные тесты forClient() находятся в Feature-тестах.
+ */
 class PaymentProviderFactoryTest extends TestCase
 {
-    private PaymentProviderFactory $factory;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->factory = app(PaymentProviderFactory::class);
-    }
-
-    public function test_make_returns_ibanq_provider_for_ibanq_enum(): void
-    {
-        $provider = $this->factory->make(BankEnum::IBANQ);
-
-        $this->assertInstanceOf(IbanqProvider::class, $provider);
-        $this->assertEquals(BankEnum::IBANQ, $provider->getProvider());
-    }
-
-    public function test_make_returns_fcb_provider_for_fcb_enum(): void
-    {
-        $provider = $this->factory->make(BankEnum::FCB);
-
-        $this->assertInstanceOf(FcbProvider::class, $provider);
-        $this->assertEquals(BankEnum::FCB, $provider->getProvider());
-    }
-
-    public function test_for_payment_returns_ibanq_provider(): void
-    {
-        $payment = new Payment();
-        $payment->provider = 'ibanq';
-
-        $provider = $this->factory->forPayment($payment->provider);
-
-        $this->assertInstanceOf(IbanqProvider::class, $provider);
-    }
-
-    public function test_for_payment_returns_fcb_provider(): void
-    {
-        $payment = new Payment();
-        $payment->provider = 'fcb';
-
-        $provider = $this->factory->forPayment($payment->provider);
-
-        $this->assertInstanceOf(FcbProvider::class, $provider);
-    }
-
-    public function test_for_payment_returns_default_provider_for_unknown(): void
-    {
-        $payment = new Payment();
-        $payment->provider = 'unknown_provider';
-
-        $provider = $this->factory->forPayment($payment->provider);
-
-        // По умолчанию возвращается IBANQ
-        $this->assertInstanceOf(IbanqProvider::class, $provider);
-    }
-
-    public function test_for_payment_returns_default_provider_for_null(): void
-    {
-        $payment = new Payment();
-        $payment->provider = BankEnum::IBANQ->value;
-
-        $provider = $this->factory->forPayment($payment->provider);
-
-        // По умолчанию возвращается IBANQ
-        $this->assertInstanceOf(IbanqProvider::class, $provider);
-    }
-
     public function test_bank_enum_default_returns_ibanq(): void
     {
         $this->assertEquals(BankEnum::IBANQ, BankEnum::default());
@@ -94,5 +31,11 @@ class PaymentProviderFactoryTest extends TestCase
     {
         $this->assertNull(BankEnum::tryFrom('invalid'));
         $this->assertNull(BankEnum::tryFrom(''));
+    }
+
+    public function test_bank_enum_values(): void
+    {
+        $this->assertSame('ibanq', BankEnum::IBANQ->value);
+        $this->assertSame('fcb', BankEnum::FCB->value);
     }
 }

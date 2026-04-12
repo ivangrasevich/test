@@ -19,13 +19,20 @@ use App\HttpRepositories\FCB\Responses\FcbAccountValidationResponseDTO;
 class FcbHttpRepository implements FcbHttpRepositoryInterface
 {
     /**
-     * Валидация банковского счёта.
+     * @param array $credentials  Расшифрованные credentials из ClientProviderConfig.
+     *                            Ожидаемые ключи: 'base_url', 'debit_accounts'.
      */
+    public function __construct(
+        private readonly array $credentials,
+    ) {
+    }
+
     public function validateAccount(FcbAccountValidationRequestDTO $dto): FcbAccountValidationResponseDTO
     {
         $response = $this->baseRequest()->post(
             '/Magicxpi/MgWebRequester.dll?appname=IFSH2H_Inquiry&prgname=HTTP&arguments=-AMainFlow%23Index',
-            $dto->toRequestPayload());
+            $dto->toRequestPayload()
+        );
 
         $this->handleResponseErrors($response);
 
@@ -34,14 +41,12 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         return FcbAccountValidationResponseDTO::fromResponse($json);
     }
 
-    /**
-     * Создание международного платежа (INT).
-     */
     public function createIntPayment(FcbIntPaymentRequestDTO $dto): FcbPaymentResponseDTO
     {
         $response = $this->baseRequest()->post(
             '/Magicxpi/MgWebRequester.dll?appname=IFSH2H_Payments&prgname=HTTP&arguments=-AMainFlow%23Index',
-            $dto->toRequestPayload());
+            $dto->toRequestPayload()
+        );
 
         $this->handleResponseErrors($response);
 
@@ -62,14 +67,9 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
         return PaymentInquiryResult::fromResponse($response->json());
     }
 
-    /**
-     * Базовый HTTP-клиент с авторизацией.
-     */
     private function baseRequest(): PendingRequest
     {
-        $config = config('services.fcb');
-
-        return Http::baseUrl($config['base_url'])
+        return Http::baseUrl($this->credentials['base_url'])
             ->withMiddleware(new OutgoingHttpApiLogger())
             ->acceptJson()
             ->asJson()
@@ -77,9 +77,6 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
             ->timeout(60);
     }
 
-    /**
-     * Обработка HTTP-ошибок.
-     */
     private function handleResponseErrors(Response $response): void
     {
         if ($response->serverError()) {

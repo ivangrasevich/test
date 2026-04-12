@@ -64,7 +64,8 @@ return [
     ],
 
     'magma' => [
-        'access_key' => env('MAGMA_ACCESS_KEY'),
+        'access_key'   => env('MAGMA_ACCESS_KEY'),
+        'webhook_path' => env('MAGMA_WEBHOOK_PATH', 'api/en-GB/v1/banking/integrations/webhook/ifx'),
     ],
 
     'gate' => [

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\WalletController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\VariableController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\TranslatorController;
 use App\Http\Controllers\Admin\TwoFactorSettingsController;
 use App\Http\Controllers\Admin\TwoFactorChallengeController;
+use App\Http\Controllers\Admin\ClientProviderConfigController;
 
 Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
 
@@ -30,6 +32,17 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
         Route::resource('roles', RoleController::class);
         Route::resource('wallet', WalletController::class);
         Route::resource('users', UserController::class);
+        Route::resource('clients', ClientController::class);
+        Route::post('clients/{client}/regenerate-key', [ClientController::class, 'regenerateKey'])
+            ->name('clients.regenerate-key')
+            ->middleware('can:clients_edit');
+        Route::prefix('clients/{client}/configs')->name('clients.configs.')->middleware('can:clients_edit')->group(function () {
+            Route::get('create', [ClientProviderConfigController::class, 'create'])->name('create');
+            Route::post('/', [ClientProviderConfigController::class, 'store'])->name('store');
+            Route::get('{config}/edit', [ClientProviderConfigController::class, 'edit'])->name('edit');
+            Route::put('{config}', [ClientProviderConfigController::class, 'update'])->name('update');
+            Route::delete('{config}', [ClientProviderConfigController::class, 'destroy'])->name('destroy');
+        });
         Route::resource('translators', TranslatorController::class)
             ->only(['index', 'store']);
         Route::resource('variables', VariableController::class)

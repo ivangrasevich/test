@@ -9,14 +9,13 @@ use App\Models\Payment;
 use App\Enums\SyncStatusEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Exceptions\BusinessException;
-use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
-use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
-use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
+use App\Services\PaymentProviderFactory;
+use App\Providers\PaymentProviders\FcbProvider;
 
 readonly class RetryAccountValidationUseCase
 {
     public function __construct(
-        private FcbHttpRepositoryInterface $fcbRepository,
+        private PaymentProviderFactory $providerFactory,
     ) {
     }
 
@@ -40,29 +39,23 @@ readonly class RetryAccountValidationUseCase
             throw new BusinessException('FCB: Account number is required.');
         }
 
-        // Validate account in FCB
-        $dto = new FcbAccountValidationRequestDTO(
-            header: FcbHeaderDTO::forAccountValidation(),
-            accountId: $accountNumber,
-        );
+        $payment->loadMissing('client');
 
-        $response = $this->fcbRepository->validateAccount($dto);
-
-        if (!$response->isSuccess) {
-            throw new BusinessException("FCB account validation failed: {$response->message}");
+        if ($payment->client === null) {
+            throw new BusinessException("Payment [{$payment->id}] has no associated client.");
         }
 
-        $accountStatus = $response->accountStatus ?? '';
-        if (strtoupper($accountStatus) !== 'A') {
-            $statusDisplay = $accountStatus === '' ? 'empty' : $accountStatus;
+        // Создаём FCB-провайдер с credentials конкретного клиента
+        $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
 
-            throw new BusinessException(
-                "FCB: Account is not active (status: {$statusDisplay}). " .
-                "Only accounts with status 'A' (Active) can receive payments."
-            );
+        // forClient гарантирует FcbProvider для 'fcb', но добавляем явную проверку
+        if (!$provider instanceof FcbProvider) {
+            throw new BusinessException('Internal: expected FcbProvider for FCB payment.');
         }
 
-        // Validation succeeded — update account and payment
+        // Публичный метод FcbProvider::validateAccount() вызывает приватный validateAccountInFcb()
+        $provider->validateAccount($accountNumber);
+
         $account->status = SyncStatusEnum::SYNCED->value;
         $account->save();
 

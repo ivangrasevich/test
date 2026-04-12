@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * App\Models\Payment.
  *
  * @property int $id
+ * @property int|null $client_id
  * @property int $magma_payment_request_id
  * @property int|null $beneficiary_account_id
  * @property string|null $external_payment_id
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $approved_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Client|null $client
  * @property-read MagmaPaymentRequest $magmaPaymentRequest
  * @property-read BeneficiaryAccount|null $beneficiaryAccount
  * @property-read User|null $approvedBy
@@ -45,6 +47,7 @@ class Payment extends Model
     use HasFactory;
 
     protected $fillable = [
+        'client_id',
         'magma_payment_request_id',
         'beneficiary_account_id',
 
@@ -109,6 +112,11 @@ class Payment extends Model
         }
 
         return $query;
+    }
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
     }
 
     public function magmaPaymentRequest(): BelongsTo

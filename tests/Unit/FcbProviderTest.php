@@ -26,34 +26,22 @@ class FcbProviderTest extends TestCase
     private FcbProvider $provider;
     private FcbHttpRepositoryInterface $mockRepository;
 
+    /** Дебетовые счета, эмулирующие credentials['debit_accounts'] клиента */
+    private array $debitAccounts = [
+        'ZAR' => '0004703028550',
+        'EUR' => '0004703028567',
+        'USD' => '0004703028543',
+        'GBP' => '0004703028574',
+        'BWP' => 'TEST_BWP_ACCOUNT',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        // Настройка конфигурации FCB для тестов
-        // Per FCB spec: настройки заголовков и счетов
-        config([
-            'services.fcb.channel_id' => 'MAGMAH2H',
-            'services.fcb.api_version' => '1.0',
-            'services.fcb.service_version' => '10.2',
-            'services.fcb.country_code' => 'BW',
-            'services.fcb.br_code' => 'HEAD',
-            'services.fcb.default_to_branch' => '001',
-            'services.fcb.charge_option' => 'OUR',
-            // Currency-based debit accounts
-            'services.fcb.debit_accounts' => [
-                'ZAR' => '0004703028550',
-                'EUR' => '0004703028567',
-                'USD' => '0004703028543',
-                'GBP' => '0004703028574',
-                'BWP' => 'TEST_BWP_ACCOUNT',
-            ],
-            // Legacy fallback account
-            'services.fcb.debit_account' => 'TEST_DEBIT_ACC',
-        ]);
-
         $this->mockRepository = Mockery::mock(FcbHttpRepositoryInterface::class);
-        $this->provider = new FcbProvider($this->mockRepository);
+        // Передаём debitAccounts напрямую, как делает PaymentProviderFactory::forClient()
+        $this->provider = new FcbProvider($this->mockRepository, $this->debitAccounts);
     }
 
     protected function tearDown(): void
@@ -98,7 +86,7 @@ class FcbProviderTest extends TestCase
         $this->assertNull($result);
     }
 
-    public function test_create_beneficiary_account_validates_and_returns_local_id(): void
+    public function test_create_beneficiary_account_returns_local_id_when_account_number_provided(): void
     {
         $beneficiary = new Beneficiary();
         $beneficiary->id = 1;
@@ -107,29 +95,13 @@ class FcbProviderTest extends TestCase
         $account->id = 1;
 
         $ctx = $this->createMockContext();
-
-        // Per FCB spec (page 18): accountStatus = "A" означает Active
-        $validationResponse = new FcbAccountValidationResponseDTO(
-            isSuccess: true,
-            message: 'SUCCESS',
-            errorCode: '000',
-            accountName: 'Test Account',
-            accountCurrencyCode: 'BWP',
-            branchId: '001',
-            accountStatus: 'A', // Active status per FCB spec
-        );
-
-        $this->mockRepository
-            ->shouldReceive('validateAccount')
-            ->once()
-            ->andReturn($validationResponse);
 
         $result = $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
 
         $this->assertStringStartsWith('fcb_local_acc_', $result);
     }
 
-    public function test_create_beneficiary_account_throws_on_validation_failure(): void
+    public function test_create_beneficiary_account_returns_local_id_when_iban_provided(): void
     {
         $beneficiary = new Beneficiary();
         $beneficiary->id = 1;
@@ -137,89 +109,11 @@ class FcbProviderTest extends TestCase
         $account = new BeneficiaryAccount();
         $account->id = 1;
 
-        $ctx = $this->createMockContext();
+        $ctx = $this->createMockContext(iban: 'BW987654321', accountNumber: null);
 
-        $validationResponse = new FcbAccountValidationResponseDTO(
-            isSuccess: false,
-            message: 'Account not found',
-            errorCode: 'ACC_NOT_FOUND',
-            accountName: null,
-            accountCurrencyCode: null,
-            branchId: null,
-            accountStatus: null,
-        );
+        $result = $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
 
-        $this->mockRepository
-            ->shouldReceive('validateAccount')
-            ->once()
-            ->andReturn($validationResponse);
-
-        $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('FCB account validation failed');
-
-        $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
-    }
-
-    public function test_create_beneficiary_account_throws_when_account_not_active(): void
-    {
-        $beneficiary = new Beneficiary();
-        $beneficiary->id = 1;
-
-        $account = new BeneficiaryAccount();
-        $account->id = 1;
-
-        $ctx = $this->createMockContext();
-
-        $validationResponse = new FcbAccountValidationResponseDTO(
-            isSuccess: true,
-            message: 'SUCCESS',
-            errorCode: '000',
-            accountName: 'Test Account',
-            accountCurrencyCode: 'BWP',
-            branchId: '001',
-            accountStatus: 'D', // Dormant - not active
-        );
-
-        $this->mockRepository
-            ->shouldReceive('validateAccount')
-            ->once()
-            ->andReturn($validationResponse);
-
-        $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('FCB: Account is not active');
-
-        $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
-    }
-
-    public function test_create_beneficiary_account_throws_when_account_status_empty(): void
-    {
-        $beneficiary = new Beneficiary();
-        $beneficiary->id = 1;
-
-        $account = new BeneficiaryAccount();
-        $account->id = 1;
-
-        $ctx = $this->createMockContext();
-
-        $validationResponse = new FcbAccountValidationResponseDTO(
-            isSuccess: true,
-            message: 'SUCCESS',
-            errorCode: '000',
-            accountName: 'Test Account',
-            accountCurrencyCode: 'BWP',
-            branchId: '001',
-            accountStatus: '', // Empty status - not active
-        );
-
-        $this->mockRepository
-            ->shouldReceive('validateAccount')
-            ->once()
-            ->andReturn($validationResponse);
-
-        $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('FCB: Account is not active');
-
-        $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
+        $this->assertStringStartsWith('fcb_local_acc_', $result);
     }
 
     public function test_create_beneficiary_account_throws_when_no_account_number(): void
@@ -233,85 +127,104 @@ class FcbProviderTest extends TestCase
         $ctx = $this->createMockContext(iban: null, accountNumber: null);
 
         $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('FCB: Account number is required');
+        $this->expectExceptionMessage('FCB: Account number or IBAN is required');
 
         $this->provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
     }
 
     public function test_create_payment_success(): void
     {
-        $payment = new Payment();
-        $payment->id = 123;
-        $payment->amount = 10000; // 100.00
-        $payment->currency = 'BWP';
-
-        $magma = new MagmaPaymentRequest();
-        $magma->payer_iban = 'BW123456789';
-        $magma->payee_iban = 'BW987654321';
-        $magma->payee_name = 'Test Beneficiary';
-        $magma->payee_account_number = '123456789'; // ← ЭТО ВАЖНО
-        $magma->payee_address_country = 'BW';
-        $magma->payee_swift_code = 'FCBBWABW';
-        $magma->full_reference = 'Payment for services';
-
-        $paymentResponse = new FcbPaymentResponseDTO(
-            isSuccess: true,
-            message: null,
-            errorCode: null,
-            paymentId: 'FCB_PAY_12345',
-            status: 'created',
+        // createPayment требует beneficiaryAccount relation — используем helper
+        [$payment, , ,] = $this->createPaymentWithBeneficiary(
+            name: 'Test Beneficiary',
+            addressLine1: '123 Main Street',
+            addressLine2: null,
+            city: 'Gaborone',
         );
+        $payment->id = 123;
+        $payment->amount = 10000;
+        $payment->currency = 'BWP';
+        $payment->full_reference = 'Payment for services';
+        $payment->payment_reason = null;
+
+        $this->mockRepository
+            ->shouldReceive('validateAccount')
+            ->once()
+            ->andReturn(new FcbAccountValidationResponseDTO(
+                isSuccess: true,
+                message: 'OK',
+                errorCode: '000',
+                accountName: 'Test',
+                accountCurrencyCode: 'BWP',
+                branchId: '001',
+                accountStatus: 'A',
+            ));
 
         $this->mockRepository
             ->shouldReceive('createIntPayment')
             ->once()
-            ->andReturn($paymentResponse);
+            ->andReturn(new FcbPaymentResponseDTO(
+                isSuccess: true,
+                message: null,
+                errorCode: null,
+                paymentId: 'FCB_PAY_12345',
+                status: 'created',
+            ));
 
-        $result = $this->provider->createPayment($payment, $magma);
+        $result = $this->provider->createPayment($payment, new MagmaPaymentRequest());
 
         $this->assertEquals('FCB_PAY_12345', $result);
     }
 
     public function test_create_payment_throws_on_failure(): void
     {
-        $payment = new Payment();
+        [$payment, , ,] = $this->createPaymentWithBeneficiary(
+            name: 'Test Beneficiary',
+            addressLine1: '123 Main Street',
+            addressLine2: null,
+            city: 'Gaborone',
+        );
         $payment->id = 123;
         $payment->amount = 10000;
         $payment->currency = 'BWP';
+        $payment->full_reference = 'Payment for services';
+        $payment->payment_reason = null;
 
-        $magma = new MagmaPaymentRequest();
-        $magma->payer_iban = 'BW123456789';
-        $magma->payee_iban = 'BW987654321';
-        $magma->payee_name = 'Test Beneficiary';
-        $magma->payee_address_country = 'BW';
-        $magma->payee_swift_code = 'FCBBWABW';
-        $magma->payee_account_number = '123456789';
-        $magma->full_reference = 'Payment for services';
-
-        $paymentResponse = new FcbPaymentResponseDTO(
-            isSuccess: false,
-            message: 'Insufficient funds',
-            errorCode: 'INSUF_FUNDS',
-            paymentId: null,
-            status: null,
-        );
+        $this->mockRepository
+            ->shouldReceive('validateAccount')
+            ->once()
+            ->andReturn(new FcbAccountValidationResponseDTO(
+                isSuccess: true,
+                message: 'OK',
+                errorCode: '000',
+                accountName: 'Test',
+                accountCurrencyCode: 'BWP',
+                branchId: '001',
+                accountStatus: 'A',
+            ));
 
         $this->mockRepository
             ->shouldReceive('createIntPayment')
             ->once()
-            ->andReturn($paymentResponse);
+            ->andReturn(new FcbPaymentResponseDTO(
+                isSuccess: false,
+                message: 'Insufficient funds',
+                errorCode: 'INSUF_FUNDS',
+                paymentId: null,
+                status: null,
+            ));
 
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('FCB payment failed [INSUF_FUNDS]: Insufficient funds');
 
-        $this->provider->createPayment($payment, $magma);
+        $this->provider->createPayment($payment, new MagmaPaymentRequest());
     }
 
-    public function test_get_payment_status_returns_created_in_bank(): void
+    public function test_get_payment_status_returns_approved(): void
     {
         $result = $this->provider->getPaymentStatus('any_id');
 
-        $this->assertEquals(PaymentStatusEnum::CREATED_IN_BANK->value, $result);
+        $this->assertEquals(PaymentStatusEnum::APPROVED->value, $result);
     }
 
     public function test_map_bank_status_to_local_completed(): void
@@ -439,22 +352,16 @@ class FcbProviderTest extends TestCase
 
     public function test_update_beneficiary_does_nothing(): void
     {
-        // FCB не поддерживает обновление бенефициаров, метод не должен бросать исключений
         $this->provider->updateBeneficiary('any_id', ['name' => 'New Name']);
-        $this->assertTrue(true); // Если дошли сюда — тест прошёл
+        $this->assertTrue(true);
     }
 
     public function test_update_beneficiary_account_does_nothing(): void
     {
-        // FCB не поддерживает обновление счетов, метод не должен бросать исключений
         $this->provider->updateBeneficiaryAccount('beneficiary_id', 'account_id', ['iban' => 'NEW_IBAN']);
         $this->assertTrue(true);
     }
 
-    /**
-     * Builds a Payment with all Eloquent relations pre-loaded in memory (no DB).
-     * Returns [$payment, $account, $beneficiary, $address].
-     */
     private function createPaymentWithBeneficiary(
         string $name,
         ?string $addressLine1,
@@ -469,7 +376,6 @@ class FcbProviderTest extends TestCase
 
         $beneficiary = new Beneficiary();
         $beneficiary->name = $name;
-        // Fake the addresses relation as a collection
         $beneficiary->setRelation('addresses', collect([$address]));
 
         $account = new BeneficiaryAccount();
@@ -495,6 +401,7 @@ class FcbProviderTest extends TestCase
     ): PreparedPaymentContext {
         return new PreparedPaymentContext(
             paymentId: 1,
+            clientId: 1,
             profileType: 'corporate',
             payeeName: 'Test Company Ltd',
             payeeFirstName: null,

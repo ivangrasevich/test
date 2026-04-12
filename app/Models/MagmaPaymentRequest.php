@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * App\Models\MagmaPaymentRequest.
  *
  * @property int $id
+ * @property int|null $client_id
  *
  * @property string $transaction_id
  * @property string $unique_reference
@@ -99,6 +100,7 @@ class MagmaPaymentRequest extends Model
     use HasFactory;
 
     protected $fillable = [
+        'client_id',
         'transaction_id',
         'amount',
         'currency',

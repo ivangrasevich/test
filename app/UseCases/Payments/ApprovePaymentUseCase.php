@@ -17,20 +17,14 @@ class ApprovePaymentUseCase
 {
     public function __construct(
         private PaymentProviderFactory $providerFactory,
-    )
-    {
+    ) {
     }
 
-    /**
-     * @param int $paymentId
-     * @param int $approvedByUserId
-     * @throws Throwable
-     */
     public function execute(int $paymentId, int $approvedByUserId): void
     {
         /** @var Payment|null $payment */
         $payment = Payment::query()
-            ->with(['beneficiaryAccount.beneficiary', 'magmaPaymentRequest'])
+            ->with(['beneficiaryAccount.beneficiary', 'magmaPaymentRequest', 'client'])
             ->where('id', $paymentId)
             ->first();
 
@@ -41,6 +35,7 @@ class ApprovePaymentUseCase
         if (!empty($payment->external_payment_id)) {
             throw new RuntimeException('Payment already exists in bank.');
         }
+
         $magma = $payment->magmaPaymentRequest;
 
         try {
@@ -82,8 +77,12 @@ class ApprovePaymentUseCase
                 throw new BusinessException('Payment reason is required for payments to ' . $beneficiaryCountry);
             }
 
-            // Получаем провайдера для этого платежа
-            $provider = $this->providerFactory->forPayment($payment->provider);
+            if ($payment->client === null) {
+                throw new BusinessException("Payment [{$payment->id}] has no associated client.");
+            }
+
+            // Провайдер с credentials конкретного клиента
+            $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
 
             $payment->status = PaymentStatusEnum::APPROVED->value;
             $payment->approved_by_id = $approvedByUserId;
@@ -124,4 +123,3 @@ class ApprovePaymentUseCase
         $magma->save();
     }
 }
-

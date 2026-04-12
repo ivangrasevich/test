@@ -1,8 +1,10 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Controllers\Payment;
 
+use App\Models\Client;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
 use App\Exceptions\BusinessException;
@@ -20,12 +22,15 @@ class PaymentRequestController extends Controller
             throw new BusinessException('Origin header not set');
         }
 
+        /** @var Client $client */
+        $client = $request->attributes->get('client');
+
         $data = ClientPaymentRequestData::from([
             ...$request->validated()['data'],
             'origin' => $request->header('Origin'),
         ]);
 
-        $payment = $useCase->execute($data);
+        $payment = $useCase->execute($data, $client);
 
         return response()->json([
             'id'     => $payment->id,
