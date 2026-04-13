@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int $amount
  * @property string $currency
  * @property string $full_reference
+ * @property string|null $payment_purpose_description
+ * @property string|null $payment_purpose_code
  * @property Carbon|null $created_at_magma
  *
  * @property string|null $external_beneficiary_account_id

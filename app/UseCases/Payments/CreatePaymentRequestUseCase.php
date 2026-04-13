@@ -75,6 +75,7 @@ class CreatePaymentRequestUseCase
         $magma->currency = $dto->currency;
         $magma->full_reference = $dto->full_reference;
         $magma->payment_purpose_description = $dto->payment_purpose_description;
+        $magma->payment_purpose_code = $dto->payment_purpose_code;
         $magma->created_at_magma = $this->parseDateTime($dto->created_at);
 
         $magma->external_beneficiary_account_id = $dto->beneficiary_account_id;
