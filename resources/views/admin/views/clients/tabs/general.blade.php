@@ -34,6 +34,12 @@
     @include('admin.helpers.elements.text', [
         'label' => 'Webhook Access Token',
         'name'  => 'webhook_access_token',
-        'value' => old('webhook_access_token', $model->settings['webhook_access_token'] ?? ''),
+        'type'  => 'password',
+        'value' => '',  {{-- никогда не показываем — оставить пустым = сохранить текущий --}}
     ])
+    @if($model->webhook_secret !== null)
+        <small class="text-muted d-block mb-2">
+            <i class="fas fa-lock mr-1"></i> Token is set. Leave blank to keep current.
+        </small>
+    @endif
 @endif

@@ -18,6 +18,8 @@ return new class extends Migration
             $table->string('access_key', 64)->unique();
             $table->boolean('is_active')->default(true);
             $table->json('settings')->nullable();
+            // Crypt::encrypt(raw_token) — никогда не хранить токен в открытом виде
+            $table->text('webhook_secret')->nullable();
             $table->timestamps();
         });
     }

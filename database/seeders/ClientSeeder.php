@@ -35,16 +35,18 @@ class ClientSeeder extends Seeder
             return;
         }
 
+        $webhookToken = (string) config('services.magma.access_key', '');
+
         // Создаём клиента или обновляем если уже существует
         $client = Client::query()->updateOrCreate(
             ['slug' => 'botswana'],
             [
-                'name'       => 'Botswana',
-                'access_key' => hash('sha256', $gateKey),
-                'is_active'  => true,
-                'settings'   => [
-                    'webhook_path'         => config('services.magma.webhook_path'),
-                    'webhook_access_token' => config('services.magma.access_key', ''),
+                'name'           => 'Botswana',
+                'access_key'     => hash('sha256', $gateKey),
+                'is_active'      => true,
+                'webhook_secret' => $webhookToken !== '' ? Crypt::encrypt($webhookToken) : null,
+                'settings'       => [
+                    'webhook_path' => config('services.magma.webhook_path'),
                 ],
             ]
         );
