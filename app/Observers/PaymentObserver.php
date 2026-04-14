@@ -6,10 +6,10 @@ namespace App\Observers;
 
 use App\Models\Payment;
 use App\Enums\PaymentStatusEnum;
-use App\HttpRepositories\Magma\MagmaHttpRepositoryInterface;
-use App\HttpRepositories\Magma\Requests\NotifyPaymentStatusRequestDTO;
+use App\Jobs\Payments\SendPaymentWebhookJob;
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-final class PaymentObserver
+final class PaymentObserver implements ShouldHandleEventsAfterCommit
 {
     public function updated(Payment $payment): void
     {
@@ -23,18 +23,6 @@ final class PaymentObserver
             return;
         }
 
-        $payment->loadMissing('magmaPaymentRequest', 'client');
-
-        $client = $payment->client;
-
-        app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(
-            NotifyPaymentStatusRequestDTO::from([
-                'transaction_id'       => $payment->magmaPaymentRequest->transaction_id,
-                'status'               => $payment->status,
-                'origin'               => $payment->magmaPaymentRequest->origin,
-                'webhook_path'         => $client->webhook_path ?? config('services.magma.webhook_path'),
-                'webhook_access_token' => $client?->getWebhookAccessToken() ?? (string) config('services.magma.access_key'),
-            ])
-        );
+        SendPaymentWebhookJob::dispatch($payment->id);
     }
 }

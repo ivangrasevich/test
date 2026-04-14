@@ -62,9 +62,6 @@ readonly class PreparePaymentUseCase
             throw new BusinessException("Payment [{$payment->id}] has no associated client.");
         }
 
-        // Провайдер создаётся с credentials конкретного клиента
-        $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
-
         $payment->status = PaymentStatusEnum::PREPARING->value;
         $payment->save();
 
@@ -73,6 +70,8 @@ readonly class PreparePaymentUseCase
         $beneficiaryAccount = null;
 
         try {
+            $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
+
             try {
                 $ctx = $this->buildContext($payment, $magma);
             } catch (Throwable $e) {
