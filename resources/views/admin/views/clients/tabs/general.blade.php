@@ -28,14 +28,14 @@
     @include('admin.helpers.elements.text', [
         'label' => 'Webhook Path',
         'name'  => 'webhook_path',
-        'value' => old('webhook_path', $model->settings['webhook_path'] ?? ''),
+        'value' => old('webhook_path', $model->webhook_path ?? ''),
     ])
 
     @include('admin.helpers.elements.text', [
         'label' => 'Webhook Access Token',
         'name'  => 'webhook_access_token',
         'type'  => 'password',
-        'value' => '',  {{-- никогда не показываем — оставить пустым = сохранить текущий --}}
+        'value' => '',
     ])
     @if($model->webhook_secret !== null)
         <small class="text-muted d-block mb-2">

@@ -44,10 +44,8 @@ class ClientSeeder extends Seeder
                 'name'           => 'Botswana',
                 'access_key'     => hash('sha256', $gateKey),
                 'is_active'      => true,
+                'webhook_path'   => config('services.magma.webhook_path'),
                 'webhook_secret' => $webhookToken !== '' ? Crypt::encrypt($webhookToken) : null,
-                'settings'       => [
-                    'webhook_path' => config('services.magma.webhook_path'),
-                ],
             ]
         );
 

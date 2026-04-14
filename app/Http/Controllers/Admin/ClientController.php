@@ -7,9 +7,9 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Client;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Foundation\Application;
 use App\Http\Requests\Admin\Clients\CreateClientRequest;
 use App\Http\Requests\Admin\Clients\UpdateClientRequest;
@@ -59,16 +59,14 @@ class ClientController extends AdminController
         $webhookToken = $inputs['webhook_access_token'] ?? '';
         $webhookSecret = $webhookToken !== ''
             ? Crypt::encrypt($webhookToken)
-            : $client->webhook_secret; // пустое поле = оставить текущий токен
+            : $client->webhook_secret; // blank = keep existing
 
         $client->update([
             'name'           => $inputs['name'],
             'slug'           => $inputs['slug'],
             'is_active'      => (bool) ($inputs['is_active'] ?? false),
+            'webhook_path'   => $inputs['webhook_path'] ?? null,
             'webhook_secret' => $webhookSecret,
-            'settings'       => [
-                'webhook_path' => $inputs['webhook_path'] ?? null,
-            ],
         ]);
 
         $this->notify()->addUpdated($this->module);

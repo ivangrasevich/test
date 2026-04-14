@@ -32,7 +32,7 @@ final class PaymentObserver
                 'transaction_id'       => $payment->magmaPaymentRequest->transaction_id,
                 'status'               => $payment->status,
                 'origin'               => $payment->magmaPaymentRequest->origin,
-                'webhook_path'         => $client?->settings['webhook_path'] ?? config('services.magma.webhook_path'),
+                'webhook_path'         => $client->webhook_path ?? config('services.magma.webhook_path'),
                 'webhook_access_token' => $client?->getWebhookAccessToken() ?? (string) config('services.magma.access_key'),
             ])
         );

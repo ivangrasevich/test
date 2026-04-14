@@ -16,10 +16,9 @@ use Illuminate\Contracts\Encryption\DecryptException;
  * @property int         $id
  * @property string      $slug
  * @property string      $name
- * @property string      $access_key      SHA-256 hash of the raw access key
+ * @property string      $access_key     SHA-256 hash of the raw access key
  * @property bool        $is_active
- * @property array|null  $settings        Non-sensitive settings e.g. ['webhook_path' => '...']
- *                                       webhook_access_token хранится отдельно в webhook_secret (зашифрован)
+ * @property string|null $webhook_path
  * @property string|null $webhook_secret  Crypt::encrypt(raw_token)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -33,13 +32,12 @@ class Client extends Model
         'name',
         'access_key',
         'is_active',
-        'settings',
+        'webhook_path',
         'webhook_secret',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
-        'settings'  => 'array',
     ];
 
     public function providerConfigs(): HasMany
@@ -48,8 +46,7 @@ class Client extends Model
     }
 
     /**
-     * Расшифровать и вернуть webhook access token.
-     * Возвращает null если токен не задан или повреждён.
+     * Returns the decrypted webhook access token, or null if not set / decryption fails.
      */
     public function getWebhookAccessToken(): ?string
     {
@@ -65,7 +62,7 @@ class Client extends Model
     }
 
     /**
-     * Найти активного клиента по сырому access key (сравнение через хэш).
+     * Find an active client by raw access key (compare via hash).
      */
     public static function findByRawKey(string $rawKey): ?self
     {
