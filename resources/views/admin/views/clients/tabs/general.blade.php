@@ -22,7 +22,6 @@
     <h6 class="text-muted">Webhook Settings</h6>
     <small class="text-muted d-block mb-3">
         How this service receives payment status notifications from us.
-        Leave empty to use defaults (Botswana legacy endpoint).
     </small>
 
     @include('admin.helpers.elements.text', [
