@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 /**
  * App\Models\Client.
  *
- * @property int    $id
- * @property string $slug
- * @property string $name
- * @property string $access_key   SHA-256 hash of the raw access key
+ * @property int         $id
+ * @property string      $slug
+ * @property string      $name
+ * @property string      $access_key     SHA-256 hash of the raw access key
  * @property bool        $is_active
- * @property array|null  $settings    e.g. ['webhook_path' => '...', 'webhook_access_token' => '...']
+ * @property string|null $webhook_path
+ * @property string|null $webhook_secret  Crypt::encrypt(raw_token)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -29,12 +32,12 @@ class Client extends Model
         'name',
         'access_key',
         'is_active',
-        'settings',
+        'webhook_path',
+        'webhook_secret',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
-        'settings'  => 'array',
     ];
 
     public function providerConfigs(): HasMany
@@ -43,7 +46,23 @@ class Client extends Model
     }
 
     /**
-     * Найти активного клиента по сырому access key (сравнение через хэш).
+     * Returns the decrypted webhook access token, or null if not set / decryption fails.
+     */
+    public function getWebhookAccessToken(): ?string
+    {
+        if ($this->webhook_secret === null) {
+            return null;
+        }
+
+        try {
+            return Crypt::decrypt($this->webhook_secret);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    /**
+     * Find an active client by raw access key (compare via hash).
      */
     public static function findByRawKey(string $rawKey): ?self
     {

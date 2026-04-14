@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Client;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\QueryException;
 use Illuminate\Contracts\Foundation\Application;
@@ -55,14 +56,17 @@ class ClientController extends AdminController
     {
         $inputs = $request->validated();
 
+        $webhookToken = $inputs['webhook_access_token'] ?? '';
+        $webhookSecret = $webhookToken !== ''
+            ? Crypt::encrypt($webhookToken)
+            : $client->webhook_secret; // blank = keep existing
+
         $client->update([
-            'name'      => $inputs['name'],
-            'slug'      => $inputs['slug'],
-            'is_active' => (bool) ($inputs['is_active'] ?? false),
-            'settings'  => [
-                'webhook_path'         => $inputs['webhook_path'] ?? null,
-                'webhook_access_token' => $inputs['webhook_access_token'] ?? null,
-            ],
+            'name'           => $inputs['name'],
+            'slug'           => $inputs['slug'],
+            'is_active'      => (bool) ($inputs['is_active'] ?? false),
+            'webhook_path'   => $inputs['webhook_path'] ?? null,
+            'webhook_secret' => $webhookSecret,
         ]);
 
         $this->notify()->addUpdated($this->module);

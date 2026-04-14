@@ -17,7 +17,8 @@ return new class extends Migration
             // SHA-256 hash of the raw access key — never store raw keys
             $table->string('access_key', 64)->unique();
             $table->boolean('is_active')->default(true);
-            $table->json('settings')->nullable();
+            $table->string('webhook_path', 500)->nullable();
+            $table->text('webhook_secret')->nullable(); // Crypt::encrypt(raw_token)
             $table->timestamps();
         });
     }

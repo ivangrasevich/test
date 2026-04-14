@@ -25,16 +25,15 @@ final class PaymentObserver
 
         $payment->loadMissing('magmaPaymentRequest', 'client');
 
-        $settings = $payment->client !== null ? ($payment->client->settings ?? []) : [];
+        $client = $payment->client;
 
         app(MagmaHttpRepositoryInterface::class)->notifyPaymentStatus(
             NotifyPaymentStatusRequestDTO::from([
                 'transaction_id'       => $payment->magmaPaymentRequest->transaction_id,
                 'status'               => $payment->status,
                 'origin'               => $payment->magmaPaymentRequest->origin,
-                // Fallback на старый хардкод если настройки не заданы
-                'webhook_path'         => $settings['webhook_path'] ?? 'api/en-GB/v1/banking/integrations/webhook/ifx',
-                'webhook_access_token' => $settings['webhook_access_token'] ?? config('services.magma.access_key'),
+                'webhook_path'         => $client?->webhook_path ?? config('services.magma.webhook_path'),
+                'webhook_access_token' => $client?->getWebhookAccessToken() ?? (string) config('services.magma.access_key'),
             ])
         );
     }
