@@ -15,9 +15,10 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
+use App\Jobs\Payments\ApprovePaymentJob;
 use App\DTOs\Payment\UpdateBeneficiaryDataDTO;
+use App\UseCases\Payments\CancelPaymentUseCase;
 use App\UseCases\Payments\UpdatePaymentUseCase;
-use App\UseCases\Payments\ApprovePaymentUseCase;
 use Illuminate\Contracts\Foundation\Application;
 use App\DTOs\Payment\UpdateBeneficiaryAccountDataDTO;
 use App\Http\Requests\Payment\UpdateBeneficiaryRequest;
@@ -40,7 +41,7 @@ final class PaymentController extends Controller
             : PaymentStatusEnum::reviewStatuses();
 
         $groupStatusValues = array_map(
-            static fn(PaymentStatusEnum $s) => $s->value,
+            static fn (PaymentStatusEnum $s) => $s->value,
             $groupStatusesEnum
         );
 
@@ -174,7 +175,7 @@ final class PaymentController extends Controller
             ->with('success', 'Account validation passed. Payment moved to ON_REVIEW.');
     }
 
-    public function bulkApprove(Request $request, ApprovePaymentUseCase $useCase): RedirectResponse
+    public function bulkApprove(Request $request): RedirectResponse
     {
         $ids = (array) $request->input('payment_ids', []);
 
@@ -182,58 +183,46 @@ final class PaymentController extends Controller
             return redirect()
                 ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
                 ->withErrors(['general' => 'Select at least one payment.']);
-
         }
-        $user = $this->webUser();
-        $userId = $user->id;
 
-        $payments = Payment::query()
+        $user = $this->webUser();
+
+        Payment::query()
             ->forUser($user)
             ->whereIn('id', $ids)
-            ->get(['id', 'status']);
+            ->where('status', PaymentStatusEnum::ON_REVIEW->value)
+            ->pluck('id')
+            ->each(fn (int $id) => ApprovePaymentJob::dispatch($id, $user->id));
 
-        foreach ($payments as $payment) {
-            /** @var Payment $payment */
-            if ($payment->status !== PaymentStatusEnum::ON_REVIEW->value) {
-                continue;
-            }
+        return redirect()
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
+    }
 
+    public function bulkCancel(Request $request, CancelPaymentUseCase $useCase): RedirectResponse
+    {
+        $ids = (array) $request->input('payment_ids', []);
+        if (empty($ids)) {
+            return redirect()
+                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                ->withErrors(['general' => 'Select at least one payment.']);
+        }
+
+        $user = $this->webUser();
+
+        $allowedIds = Payment::query()
+            ->forUser($user)
+            ->whereIn('id', $ids)
+            ->pluck('id');
+
+        foreach ($allowedIds as $paymentId) {
             try {
-                $useCase->execute($payment->id, $userId);
+                $useCase->execute((int) $paymentId, $user->id);
             } catch (Throwable $e) {
                 return redirect()
                     ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
                     ->withErrors(['general' => $e->getMessage()]);
             }
         }
-
-        return redirect()
-            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
-    }
-
-    public function bulkCancel(Request $request): RedirectResponse
-    {
-        $ids = (array) $request->input('payment_ids', []);
-        if (empty($ids)) {
-            return redirect()
-                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
-                ->withErrors(['general' => 'Select at least one payment.']);
-        }
-
-        $user = $this->webUser();
-        $userId = $user->id;
-        Payment::query()
-            ->forUser($user)
-            ->whereIn('id', $ids)
-            ->where('status', PaymentStatusEnum::ON_REVIEW->value)
-            ->chunkById(100, function ($payments) use ($userId) {
-                foreach ($payments as $payment) {
-                    $payment->status = PaymentStatusEnum::CANCELLED->value;
-                    $payment->approved_by_id = $userId;
-                    $payment->approved_at = now();
-                    $payment->save();
-                }
-            });
 
         return redirect()
             ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));

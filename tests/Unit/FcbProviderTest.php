@@ -24,6 +24,7 @@ use App\HttpRepositories\FCB\Responses\FcbAccountValidationResponseDTO;
 class FcbProviderTest extends TestCase
 {
     private FcbProvider $provider;
+
     private FcbHttpRepositoryInterface $mockRepository;
 
     /** Дебетовые счета, эмулирующие credentials['debit_accounts'] клиента */
@@ -76,22 +77,28 @@ class FcbProviderTest extends TestCase
 
     public function test_search_beneficiary_account_returns_null(): void
     {
-        $beneficiary = new Beneficiary();
-        $beneficiary->id = 1;
-
         $ctx = $this->createMockContext();
 
-        $result = $this->provider->searchBeneficiaryAccount($beneficiary, $ctx);
+        $result = $this->provider->searchBeneficiaryAccount('fcb_local_123', $ctx);
+
+        $this->assertNull($result);
+    }
+
+    public function test_search_beneficiary_account_returns_null_when_external_id_is_null(): void
+    {
+        $ctx = $this->createMockContext();
+
+        $result = $this->provider->searchBeneficiaryAccount(null, $ctx);
 
         $this->assertNull($result);
     }
 
     public function test_create_beneficiary_account_returns_local_id_when_account_number_provided(): void
     {
-        $beneficiary = new Beneficiary();
+        $beneficiary = new Beneficiary;
         $beneficiary->id = 1;
 
-        $account = new BeneficiaryAccount();
+        $account = new BeneficiaryAccount;
         $account->id = 1;
 
         $ctx = $this->createMockContext();
@@ -103,10 +110,10 @@ class FcbProviderTest extends TestCase
 
     public function test_create_beneficiary_account_returns_local_id_when_iban_provided(): void
     {
-        $beneficiary = new Beneficiary();
+        $beneficiary = new Beneficiary;
         $beneficiary->id = 1;
 
-        $account = new BeneficiaryAccount();
+        $account = new BeneficiaryAccount;
         $account->id = 1;
 
         $ctx = $this->createMockContext(iban: 'BW987654321', accountNumber: null);
@@ -118,10 +125,10 @@ class FcbProviderTest extends TestCase
 
     public function test_create_beneficiary_account_throws_when_no_account_number(): void
     {
-        $beneficiary = new Beneficiary();
+        $beneficiary = new Beneficiary;
         $beneficiary->id = 1;
 
-        $account = new BeneficiaryAccount();
+        $account = new BeneficiaryAccount;
         $account->id = 1;
 
         $ctx = $this->createMockContext(iban: null, accountNumber: null);
@@ -135,7 +142,7 @@ class FcbProviderTest extends TestCase
     public function test_create_payment_success(): void
     {
         // createPayment требует beneficiaryAccount relation — используем helper
-        [$payment, , ,] = $this->createPaymentWithBeneficiary(
+        [$payment] = $this->createPaymentWithBeneficiary(
             name: 'Test Beneficiary',
             addressLine1: '123 Main Street',
             addressLine2: null,
@@ -171,14 +178,14 @@ class FcbProviderTest extends TestCase
                 status: 'created',
             ));
 
-        $result = $this->provider->createPayment($payment, new MagmaPaymentRequest());
+        $result = $this->provider->createPayment($payment, new MagmaPaymentRequest);
 
         $this->assertEquals('FCB_PAY_12345', $result);
     }
 
     public function test_create_payment_throws_on_failure(): void
     {
-        [$payment, , ,] = $this->createPaymentWithBeneficiary(
+        [$payment] = $this->createPaymentWithBeneficiary(
             name: 'Test Beneficiary',
             addressLine1: '123 Main Street',
             addressLine2: null,
@@ -217,7 +224,7 @@ class FcbProviderTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('FCB payment failed [INSUF_FUNDS]: Insufficient funds');
 
-        $this->provider->createPayment($payment, new MagmaPaymentRequest());
+        $this->provider->createPayment($payment, new MagmaPaymentRequest);
     }
 
     public function test_get_payment_status_returns_approved(): void
@@ -297,7 +304,7 @@ class FcbProviderTest extends TestCase
                 paymentId: 'PAY_001', status: 'created',
             ));
 
-        $this->provider->createPayment($payment, new MagmaPaymentRequest());
+        $this->provider->createPayment($payment, new MagmaPaymentRequest);
 
         $payload = $capturedDto->toRequestPayload();
         $details = $payload['data']['otherPaymentDetails'];
@@ -339,7 +346,7 @@ class FcbProviderTest extends TestCase
                 paymentId: 'PAY_002', status: 'created',
             ));
 
-        $this->provider->createPayment($payment, new MagmaPaymentRequest());
+        $this->provider->createPayment($payment, new MagmaPaymentRequest);
 
         $payload = $capturedDto->toRequestPayload();
         $details = $payload['data']['otherPaymentDetails'];
@@ -368,23 +375,23 @@ class FcbProviderTest extends TestCase
         ?string $addressLine2,
         ?string $city,
     ): array {
-        $address = new BeneficiaryAddress();
+        $address = new BeneficiaryAddress;
         $address->address_line1 = $addressLine1;
         $address->address_line2 = $addressLine2;
         $address->city = $city ?? '';
         $address->country = 'BW';
 
-        $beneficiary = new Beneficiary();
+        $beneficiary = new Beneficiary;
         $beneficiary->name = $name;
         $beneficiary->setRelation('addresses', collect([$address]));
 
-        $account = new BeneficiaryAccount();
+        $account = new BeneficiaryAccount;
         $account->account_number = '0001234567890';
         $account->iban = null;
         $account->swift_bic = 'FCBBWABW';
         $account->setRelation('beneficiary', $beneficiary);
 
-        $payment = new Payment();
+        $payment = new Payment;
         $payment->id = 1;
         $payment->amount = 10000;
         $payment->currency = 'BWP';

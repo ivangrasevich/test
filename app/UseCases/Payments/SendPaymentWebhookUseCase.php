@@ -41,6 +41,10 @@ final readonly class SendPaymentWebhookUseCase
 
         $magma = $payment->magmaPaymentRequest;
 
+        if ($magma === null) {
+            return;
+        }
+
         $this->magmaRepository->notifyPaymentStatus(
             NotifyPaymentStatusRequestDTO::from([
                 'transaction_id'       => $magma->transaction_id,

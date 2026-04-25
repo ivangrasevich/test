@@ -6,6 +6,7 @@ namespace App\UseCases\Payments;
 
 use Throwable;
 use App\Models\Payment;
+use Illuminate\Support\Facades\DB;
 use App\Exceptions\BusinessException;
 use App\Services\PaymentProviderFactory;
 
@@ -13,8 +14,7 @@ final readonly class UpdatePaymentStatusUseCase
 {
     public function __construct(
         private PaymentProviderFactory $providerFactory,
-    ) {
-    }
+    ) {}
 
     public function execute(Payment $payment): void
     {
@@ -35,10 +35,17 @@ final readonly class UpdatePaymentStatusUseCase
         try {
             $bankStatus = $provider->getPaymentStatus($externalId);
         } catch (Throwable $e) {
+            // Transient bank error — skip this payment, SyncPaymentStatusesCommand will retry next run.
+            report($e);
+
             return;
         }
 
         $payment->loadMissing('magmaPaymentRequest');
+
+        if ($payment->magmaPaymentRequest === null) {
+            throw new BusinessException("Payment [{$payment->id}] has no associated magma payment request.");
+        }
 
         $localStatus = $provider->mapBankStatusToLocal($bankStatus, $payment->status);
 
@@ -46,11 +53,15 @@ final readonly class UpdatePaymentStatusUseCase
             return;
         }
 
-        $payment->bank_status = $bankStatus;
-        $payment->status = $localStatus;
-        $payment->save();
+        // Save both payment and its linked request atomically so their statuses
+        // cannot diverge if one write succeeds and the other fails.
+        DB::transaction(function () use ($payment, $bankStatus, $localStatus): void {
+            $payment->bank_status = $bankStatus;
+            $payment->status = $localStatus;
+            $payment->save();
 
-        $payment->magmaPaymentRequest->status = $localStatus;
-        $payment->magmaPaymentRequest->save();
+            $payment->magmaPaymentRequest->status = $localStatus;
+            $payment->magmaPaymentRequest->save();
+        });
     }
 }

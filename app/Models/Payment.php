@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Client|null $client
- * @property-read MagmaPaymentRequest $magmaPaymentRequest
+ * @property-read MagmaPaymentRequest|null $magmaPaymentRequest
  * @property-read BeneficiaryAccount|null $beneficiaryAccount
  * @property-read User|null $approvedBy
  *

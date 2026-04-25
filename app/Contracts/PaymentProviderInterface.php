@@ -7,88 +7,111 @@ namespace App\Contracts;
 use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
+use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\MagmaPaymentRequest;
+use App\DTOs\Payment\RemoteAccountData;
+use App\DTOs\Payment\RemoteBeneficiaryData;
 use App\DTOs\Payment\PreparedPaymentContext;
+use App\Exceptions\BeneficiaryNoLongerExistsException;
 
 /**
- * Интерфейс провайдера платежей.
+ * Port interface for bank payment providers.
  *
- * Абстрагирует взаимодействие с внешними банковскими API (IBANQ, FCB и др.).
- * Каждый банк должен реализовать этот интерфейс для унификации бизнес-логики.
+ * Rules for implementors:
+ * - Never throw provider-specific exceptions outward. Wrap them into domain exceptions
+ *   (BusinessException, BeneficiaryNoLongerExistsException).
+ * - Never touch DB — all persistence is handled by the UseCase layer.
+ * - Return null from search methods when the entity is not found; throw only on hard errors.
  */
 interface PaymentProviderInterface
 {
     /**
-     * Возвращает идентификатор банка-провайдера.
+     * Returns the bank identifier for this provider.
      */
     public function getProvider(): BankEnum;
 
     /**
-     * Поиск бенефициара в банке по контексту платежа.
+     * The payment status to use when the prepare phase fails.
      *
-     * @return array{id: string}|null Данные найденного бенефициара или null
+     * Most providers: FAILED (transient, retriable).
+     * Providers without a real beneficiary API (e.g. FCB): BANK_ERROR (needs admin review).
      */
-    public function searchBeneficiary(PreparedPaymentContext $ctx): ?array;
+    public function getFailureStatus(): PaymentStatusEnum;
 
     /**
-     * Создание бенефициара в банке.
+     * Search for a beneficiary on the bank side.
      *
-     * @return string Внешний ID созданного бенефициара
+     * Returns null if not found.
+     * Throws BusinessException on hard API errors.
+     */
+    public function searchBeneficiary(PreparedPaymentContext $ctx): ?RemoteBeneficiaryData;
+
+    /**
+     * Create a beneficiary on the bank side.
+     *
+     * Returns the external beneficiary ID assigned by the bank.
      */
     public function createBeneficiary(PreparedPaymentContext $ctx): string;
 
     /**
-     * Поиск счёта бенефициара в банке.
+     * Search for a beneficiary account on the bank side.
      *
-     * @return array{id: string}|null Данные найденного счёта или null
+     * @param  string|null  $externalBeneficiaryId  The bank-side beneficiary ID. Null → return null immediately.
+     *
+     * Returns null if not found.
+     * Throws BeneficiaryNoLongerExistsException if the parent beneficiary was deleted in the bank.
+     * Throws BusinessException on other hard API errors.
      */
     public function searchBeneficiaryAccount(
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): ?array;
+        ?string $externalBeneficiaryId,
+        PreparedPaymentContext $ctx,
+    ): ?RemoteAccountData;
 
     /**
-     * Создание счёта бенефициара в банке.
+     * Create a beneficiary account on the bank side.
      *
-     * @return string Внешний ID созданного счёта
+     * Returns the external account ID assigned by the bank.
      */
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
-        PreparedPaymentContext $ctx
+        PreparedPaymentContext $ctx,
     ): string;
 
     /**
-     * Создание платежа в банке.
+     * Submit a payment to the bank.
      *
-     * @return string Внешний ID созданного платежа
+     * Returns the external payment ID assigned by the bank.
      */
     public function createPayment(Payment $payment, MagmaPaymentRequest $magma): string;
 
     /**
-     * Получение статуса платежа из банка.
+     * Fetch the current status of a payment from the bank.
      *
-     * @return string Статус платежа в банке
+     * Returns the raw bank status string.
      */
     public function getPaymentStatus(string $externalPaymentId): string;
 
     /**
-     * Маппинг статуса банка на локальный статус платежа.
+     * Map a raw bank status to a local PaymentStatusEnum value.
+     *
+     * Must always return a valid status — use $currentLocalStatus as the default
+     * when the bank status is unknown or intermediate.
      */
     public function mapBankStatusToLocal(string $bankStatus, string $currentLocalStatus): string;
 
     /**
-     * Обновление данных бенефициара в банке.
+     * Update beneficiary data on the bank side.
      */
     public function updateBeneficiary(string $externalBeneficiaryId, array $payload): void;
 
     /**
-     * Обновление счёта бенефициара в банке.
+     * Update a beneficiary account on the bank side.
      */
     public function updateBeneficiaryAccount(
         string $externalBeneficiaryId,
         string $externalAccountId,
-        array $payload
+        array $payload,
     ): void;
 }

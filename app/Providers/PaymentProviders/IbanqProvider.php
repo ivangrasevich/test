@@ -12,8 +12,12 @@ use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
+use App\DTOs\Payment\RemoteAccountData;
 use App\Contracts\PaymentProviderInterface;
+use App\DTOs\Payment\RemoteBeneficiaryData;
 use App\DTOs\Payment\PreparedPaymentContext;
+use App\Exceptions\IbanqBeneficiaryDeletedException;
+use App\Exceptions\BeneficiaryNoLongerExistsException;
 use App\HttpRepositories\Ibanq\Responses\IbanqAddressDTO;
 use App\HttpRepositories\Ibanq\IbanqHttpRepositoryInterface;
 use App\HttpRepositories\Ibanq\Requests\PurposeOfPaymentDTO;
@@ -25,15 +29,19 @@ final readonly class IbanqProvider implements PaymentProviderInterface
 {
     public function __construct(
         private IbanqHttpRepositoryInterface $ibanq,
-    ) {
-    }
+    ) {}
 
     public function getProvider(): BankEnum
     {
         return BankEnum::IBANQ;
     }
 
-    public function searchBeneficiary(PreparedPaymentContext $ctx): ?array
+    public function getFailureStatus(): PaymentStatusEnum
+    {
+        return PaymentStatusEnum::FAILED;
+    }
+
+    public function searchBeneficiary(PreparedPaymentContext $ctx): ?RemoteBeneficiaryData
     {
         $response = $this->ibanq->listBeneficiaries($ctx->uniqueReference);
 
@@ -44,14 +52,14 @@ final readonly class IbanqProvider implements PaymentProviderInterface
             }
 
             if (($item->uniqueReference ?? null) === $ctx->uniqueReference) {
-                return ['id' => $id];
+                return new RemoteBeneficiaryData($id);
             }
 
             $type = $ctx->profileType;
 
             if ($type === 'corporate') {
                 if (trim(($item->name ?? '')) === trim((string) $ctx->payeeName)) {
-                    return ['id' => $id];
+                    return new RemoteBeneficiaryData($id);
                 }
             }
 
@@ -64,7 +72,7 @@ final readonly class IbanqProvider implements PaymentProviderInterface
                         ($item->firstName ?? null) === $ctxFirst
                         && ($item->lastName ?? null) === $ctxLast
                     ) {
-                        return ['id' => $id];
+                        return new RemoteBeneficiaryData($id);
                     }
                 }
             }
@@ -96,27 +104,35 @@ final readonly class IbanqProvider implements PaymentProviderInterface
         return $this->ibanq->createBeneficiary($request);
     }
 
+    /**
+     * @throws BeneficiaryNoLongerExistsException when IBANQ reports the beneficiary was deleted (HTTP 410).
+     */
     public function searchBeneficiaryAccount(
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): ?array {
-        $beneficiaryId = $beneficiary->beneficiary_id;
-        if ($beneficiaryId === null) {
+        ?string $externalBeneficiaryId,
+        PreparedPaymentContext $ctx,
+    ): ?RemoteAccountData {
+        if ($externalBeneficiaryId === null) {
             return null;
         }
 
-        $response = $this->ibanq->listBeneficiaryAccounts($beneficiaryId);
+        try {
+            $response = $this->ibanq->listBeneficiaryAccounts($externalBeneficiaryId);
+        } catch (IbanqBeneficiaryDeletedException $e) {
+            // Convert the IBANQ-specific exception into a domain exception so that
+            // the UseCase does not need to know about IBANQ internals.
+            throw new BeneficiaryNoLongerExistsException($e->getMessage(), 0, $e);
+        }
 
         foreach ($response->data ?? [] as $item) {
             $sameCurrency = ($item->currency ?? null) === $ctx->currency;
 
             if (!empty($ctx->iban)) {
                 if ($sameCurrency && ($item->iban ?? null) === $ctx->iban) {
-                    return ['id' => $item->id];
+                    return new RemoteAccountData((string) $item->id);
                 }
             } elseif (!empty($ctx->accountNumber)) {
                 if ($sameCurrency && ($item->accountNumber ?? null) === $ctx->accountNumber) {
-                    return ['id' => $item->id];
+                    return new RemoteAccountData((string) $item->id);
                 }
             }
         }
@@ -127,7 +143,7 @@ final readonly class IbanqProvider implements PaymentProviderInterface
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
-        PreparedPaymentContext $ctx
+        PreparedPaymentContext $ctx,
     ): string {
         $beneficiaryId = $beneficiary->beneficiary_id;
         if ($beneficiaryId === null) {
@@ -215,7 +231,7 @@ final readonly class IbanqProvider implements PaymentProviderInterface
     public function updateBeneficiaryAccount(
         string $externalBeneficiaryId,
         string $externalAccountId,
-        array $payload
+        array $payload,
     ): void {
         $this->ibanq->updateBeneficiaryAccount($externalBeneficiaryId, $externalAccountId, $payload);
     }

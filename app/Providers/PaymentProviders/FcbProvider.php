@@ -13,7 +13,9 @@ use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
+use App\DTOs\Payment\RemoteAccountData;
 use App\Contracts\PaymentProviderInterface;
+use App\DTOs\Payment\RemoteBeneficiaryData;
 use App\DTOs\Payment\PreparedPaymentContext;
 use App\HttpRepositories\FCB\Requests\FcbHeaderDTO;
 use App\HttpRepositories\FCB\FcbHttpRepositoryInterface;
@@ -23,24 +25,32 @@ use App\HttpRepositories\FCB\Requests\FcbAccountValidationRequestDTO;
 final readonly class FcbProvider implements PaymentProviderInterface
 {
     /**
-     * @param FcbHttpRepositoryInterface $fcbRepository
-     * @param array $debitAccounts  Дебетовые счета по валютам, например:
-     *                              ['ZAR' => '000...', 'EUR' => '000...', ...]
-     *                              Берутся из credentials клиента (не из config()).
+     * @param  array  $debitAccounts  Debit accounts by currency, e.g. ['ZAR' => '000...', 'EUR' => '000...'].
+     *                                Loaded from client credentials — never hardcoded.
      */
     public function __construct(
         private FcbHttpRepositoryInterface $fcbRepository,
         private array $debitAccounts,
-    ) {
-    }
+    ) {}
 
     public function getProvider(): BankEnum
     {
         return BankEnum::FCB;
     }
 
-    public function searchBeneficiary(PreparedPaymentContext $ctx): ?array
+    /**
+     * FCB has no real beneficiary API — beneficiaries are local UUIDs only.
+     * Failures require admin review rather than an automatic retry,
+     * so we use BANK_ERROR instead of FAILED.
+     */
+    public function getFailureStatus(): PaymentStatusEnum
     {
+        return PaymentStatusEnum::BANK_ERROR;
+    }
+
+    public function searchBeneficiary(PreparedPaymentContext $ctx): ?RemoteBeneficiaryData
+    {
+        // FCB has no beneficiary search API — always let the caller create a local UUID.
         return null;
     }
 
@@ -50,16 +60,17 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     public function searchBeneficiaryAccount(
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): ?array {
+        ?string $externalBeneficiaryId,
+        PreparedPaymentContext $ctx,
+    ): ?RemoteAccountData {
+        // FCB has no account search API — always let the caller create a local UUID.
         return null;
     }
 
     public function createBeneficiaryAccount(
         Beneficiary $beneficiary,
         BeneficiaryAccount $account,
-        PreparedPaymentContext $ctx
+        PreparedPaymentContext $ctx,
     ): string {
         if (empty($ctx->accountNumber) && empty($ctx->iban)) {
             throw new BusinessException('FCB: Account number or IBAN is required');
@@ -77,6 +88,10 @@ final readonly class FcbProvider implements PaymentProviderInterface
         }
 
         $beneficiary = $account->beneficiary;
+        if ($beneficiary === null) {
+            throw new BusinessException('Internal: Payment has no linked beneficiary');
+        }
+
         /** @var BeneficiaryAddress|null $address */
         $address = $beneficiary->addresses->first();
 
@@ -133,6 +148,12 @@ final readonly class FcbProvider implements PaymentProviderInterface
         return $response->paymentId;
     }
 
+    /**
+     * FCB has no payment status API.
+     * After a successful createPayment(), the payment is considered APPROVED (terminal for FCB).
+     * The SyncPaymentStatusesCommand will call this and receive APPROVED,
+     * which mapBankStatusToLocal() maps to COMPLETED.
+     */
     public function getPaymentStatus(string $externalPaymentId): string
     {
         return PaymentStatusEnum::APPROVED->value;
@@ -152,18 +173,20 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
     public function updateBeneficiary(string $externalBeneficiaryId, array $payload): void
     {
+        // FCB has no beneficiary update API.
     }
 
     public function updateBeneficiaryAccount(
         string $externalBeneficiaryId,
         string $externalAccountId,
-        array $payload
+        array $payload,
     ): void {
+        // FCB has no account update API.
     }
 
     /**
-     * Публичная обёртка для валидации FCB-счёта.
-     * Используется в RetryAccountValidationUseCase.
+     * Public wrapper for FCB account validation.
+     * Used by RetryAccountValidationUseCase.
      *
      * @throws BusinessException
      */
@@ -213,10 +236,10 @@ final readonly class FcbProvider implements PaymentProviderInterface
     }
 
     /**
-     * Возвращает дебетовый счёт для указанной валюты.
-     * Счета берутся из credentials клиента (а не из config()).
+     * Returns the debit account for the given currency.
+     * Accounts come from client credentials — never hardcoded.
      *
-     * @throws BusinessException если валюта не настроена
+     * @throws BusinessException if currency is not configured
      */
     private function getFromAccountNo(string $currency): string
     {
@@ -251,18 +274,18 @@ final readonly class FcbProvider implements PaymentProviderInterface
 
         if (mb_strlen($name) <= 35) {
             return [
-                'name'  => $name,
+                'name' => $name,
                 'addr1' => $addr1Raw !== '' ? $addr1Raw : null,
                 'addr2' => $addr2Raw !== '' ? $addr2Raw : null,
-                'addr3' => $cityRaw !== '' ? $cityRaw  : null,
+                'addr3' => $cityRaw !== '' ? $cityRaw : null,
             ];
         }
 
         return [
-            'name'  => mb_substr($name, 0, 35),
+            'name' => mb_substr($name, 0, 35),
             'addr1' => mb_substr($name, 35, 35),
             'addr2' => $addr1Raw !== '' ? $addr1Raw : null,
-            'addr3' => $cityRaw !== '' ? $cityRaw  : null,
+            'addr3' => $cityRaw !== '' ? $cityRaw : null,
         ];
     }
 

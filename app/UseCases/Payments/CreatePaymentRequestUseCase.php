@@ -7,6 +7,7 @@ namespace App\UseCases\Payments;
 use App\Models\Client;
 use App\Enums\BankEnum;
 use App\Models\Payment;
+use App\Enums\PaymentTypeEnum;
 use Illuminate\Support\Carbon;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\DB;
@@ -14,35 +15,32 @@ use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\Jobs\Payments\PreparePaymentJob;
 use App\DTOs\Payment\ClientPaymentRequestData;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class CreatePaymentRequestUseCase
 {
     public function execute(ClientPaymentRequestData $dto, Client $client): Payment
     {
         return DB::transaction(function () use ($dto, $client): Payment {
-            $exists = MagmaPaymentRequest::query()
-                ->where('transaction_id', $dto->transaction_id)
-                ->exists();
-
-            if ($exists) {
-                throw new BusinessException('Payment with this transaction_id already exists');
-            }
-
-            $magma = new MagmaPaymentRequest();
+            $magma = new MagmaPaymentRequest;
             $magma->client_id = $client->id;
             $magma->transaction_id = $dto->transaction_id;
             $magma->unique_reference = $dto->unique_reference;
             $magma->status = PaymentStatusEnum::NEW->value;
             $magma->origin = $dto->origin;
             $this->fillMagmaPaymentRequest($magma, $dto);
-            $magma->save();
+            try {
+                $magma->save();
+            } catch (UniqueConstraintViolationException) {
+                throw new BusinessException('Payment with this transaction_id already exists');
+            }
 
-            $payment = new Payment();
+            $payment = new Payment;
             $payment->client_id = $client->id;
             $payment->magma_payment_request_id = $magma->id;
             $payment->amount = $this->toMinorUnits($dto->amount);
             $payment->currency = $dto->currency;
-            $payment->type = 'payout';
+            $payment->type = PaymentTypeEnum::PAYOUT->value;
             $payment->provider = $dto->provider;
             $payment->full_reference = $dto->full_reference;
             $payment->payment_reason = $this->buildPaymentReason($dto);

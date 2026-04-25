@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\UseCases\Payments;
 
 use Throwable;
-use App\Enums\BankEnum;
 use App\Models\Payment;
 use App\Models\Beneficiary;
 use Illuminate\Support\Str;
 use App\Enums\SyncStatusEnum;
+use App\Enums\PaymentTypeEnum;
 use App\Enums\PaymentStatusEnum;
 use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
@@ -19,7 +19,7 @@ use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
 use App\DTOs\Payment\PreparedPaymentContext;
-use App\Exceptions\IbanqBeneficiaryDeletedException;
+use App\Exceptions\BeneficiaryNoLongerExistsException;
 
 readonly class PreparePaymentUseCase
 {
@@ -38,10 +38,7 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        if (!in_array($payment->status, [
-            PaymentStatusEnum::NEW->value,
-            PaymentStatusEnum::FAILED->value,
-        ], true)) {
+        if ($payment->status !== PaymentStatusEnum::NEW->value) {
             return;
         }
 
@@ -58,19 +55,39 @@ readonly class PreparePaymentUseCase
             return;
         }
 
-        if ($payment->client === null) {
-            throw new BusinessException("Payment [{$payment->id}] has no associated client.");
-        }
-
         $payment->status = PaymentStatusEnum::PREPARING->value;
         $payment->save();
 
+        match ($payment->type) {
+            PaymentTypeEnum::PAYOUT->value => $this->preparePayout($payment, $magma),
+            default => $this->failUnsupportedType($payment, $magma),
+        };
+    }
+
+    private function failUnsupportedType(Payment $payment, MagmaPaymentRequest $magma): void
+    {
+        $payment->status = PaymentStatusEnum::FAILED->value;
+        $payment->save();
+
+        $magma->status = PaymentStatusEnum::FAILED->value;
+        $magma->save();
+    }
+
+    private function preparePayout(Payment $payment, MagmaPaymentRequest $magma): void
+    {
+        // $provider is declared before try so the catch can reference it safely.
+        // If forClient() itself throws, $provider stays null and the catch falls
+        // back to FAILED (safe default — no bank call was made).
+        $provider = null;
         $ctx = null;
         $beneficiary = null;
         $beneficiaryAccount = null;
 
         try {
-            $provider = $this->providerFactory->forClient($payment->client, $payment->provider);
+            $provider = $this->providerFactory->forClient(
+                $payment->client ?? throw new BusinessException("Payment [{$payment->id}] has no associated client."),
+                $payment->provider
+            );
 
             try {
                 $ctx = $this->buildContext($payment, $magma);
@@ -98,11 +115,8 @@ readonly class PreparePaymentUseCase
             $payment->save();
 
         } catch (Throwable $e) {
-            $isBankError = $payment->provider === BankEnum::FCB->value;
-
-            $status = $isBankError
-                ? PaymentStatusEnum::BANK_ERROR
-                : PaymentStatusEnum::FAILED;
+            // $provider is null only if forClient() itself threw — no bank call was made, so FAILED is safe.
+            $failureStatus = $provider?->getFailureStatus() ?? PaymentStatusEnum::FAILED;
 
             if ($beneficiaryAccount === null && $beneficiary !== null && $ctx !== null) {
                 $beneficiaryAccount = $this->findBeneficiaryAccount($beneficiary, $ctx);
@@ -111,33 +125,298 @@ readonly class PreparePaymentUseCase
             if ($beneficiaryAccount !== null) {
                 $payment->beneficiary_account_id = $beneficiaryAccount->id;
 
-                if ($isBankError && empty($beneficiaryAccount->account_id)) {
+                if (
+                    $failureStatus === PaymentStatusEnum::BANK_ERROR
+                    && empty($beneficiaryAccount->account_id)
+                ) {
                     $beneficiaryAccount->account_id = 'fcb_local_acc_' . Str::uuid()->toString();
                     $beneficiaryAccount->save();
                 }
             }
 
-            $payment->status = $status->value;
+            $payment->status = $failureStatus->value;
             $payment->save();
 
-            $magma->status = $status->value;
+            $magma->status = $failureStatus->value;
             $magma->save();
 
             throw $e;
         }
     }
 
-    private function logMagmaError(MagmaPaymentRequest $magma, string $stage, Throwable $e): void
+    private function ensureBeneficiary(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx,
+    ): Beneficiary {
+        $beneficiary = Beneficiary::query()
+            ->where('client_id', $ctx->clientId)
+            ->where('unique_reference', $ctx->uniqueReference)
+            ->where('provider', $provider->getProvider()->value)
+            ->first();
+
+        if ($beneficiary !== null) {
+            return $this->syncExistingBeneficiaryIfNeeded($provider, $beneficiary, $ctx);
+        }
+
+        return $this->resolveBeneficiaryViaProvider($provider, $ctx);
+    }
+
+    private function syncExistingBeneficiaryIfNeeded(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx,
+    ): Beneficiary {
+        if ($beneficiary->status === SyncStatusEnum::SYNCED->value && $beneficiary->beneficiary_id) {
+            return $beneficiary;
+        }
+
+        $remote = $provider->searchBeneficiary($ctx);
+
+        if ($remote !== null) {
+            $beneficiary->beneficiary_id = $remote->id;
+            $beneficiary->status = SyncStatusEnum::SYNCED->value;
+            $beneficiary->save();
+
+            return $beneficiary;
+        }
+
+        return $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
+    }
+
+    private function resolveBeneficiaryViaProvider(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx,
+    ): Beneficiary {
+        $remote = $provider->searchBeneficiary($ctx);
+
+        if ($remote !== null) {
+            /** @var Beneficiary|null $existing */
+            $existing = Beneficiary::query()
+                ->where('client_id', $ctx->clientId)
+                ->where('beneficiary_id', $remote->id)
+                ->where('provider', $provider->getProvider()->value)
+                ->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $beneficiary = new Beneficiary;
+            $beneficiary->client_id = $ctx->clientId;
+            $beneficiary->beneficiary_type = $ctx->profileType;
+            $beneficiary->provider = $provider->getProvider()->value;
+            $beneficiary->first_names = $ctx->payeeFirstName;
+            $beneficiary->last_name = $ctx->payeeLastName;
+            $beneficiary->name = (string) $ctx->payeeName;
+            $beneficiary->unique_reference = $ctx->uniqueReference;
+            $beneficiary->beneficiary_id = $remote->id;
+            $beneficiary->status = SyncStatusEnum::SYNCED->value;
+            $beneficiary->save();
+
+            $this->saveBeneficiaryAddress($beneficiary, $ctx->address);
+
+            return $beneficiary;
+        }
+
+        return $this->createBeneficiaryCompletelyNew($provider, $ctx);
+    }
+
+    private function createBeneficiaryCompletelyNew(
+        PaymentProviderInterface $provider,
+        PreparedPaymentContext $ctx,
+    ): Beneficiary {
+        $beneficiary = new Beneficiary;
+        $beneficiary->client_id = $ctx->clientId;
+        $beneficiary->beneficiary_type = $ctx->profileType;
+        $beneficiary->provider = $provider->getProvider()->value;
+        $beneficiary->first_names = $ctx->payeeFirstName;
+        $beneficiary->last_name = $ctx->payeeLastName;
+        $beneficiary->name = (string) $ctx->payeeName;
+        $beneficiary->unique_reference = $ctx->uniqueReference;
+        $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
+        $beneficiary->save();
+
+        $this->saveBeneficiaryAddress($beneficiary, $ctx->address);
+
+        try {
+            $externalId = $provider->createBeneficiary($ctx);
+
+            $beneficiary->beneficiary_id = $externalId;
+            $beneficiary->status = SyncStatusEnum::SYNCED->value;
+            $beneficiary->save();
+
+            return $beneficiary;
+        } catch (Throwable $e) {
+            $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
+            $beneficiary->save();
+
+            throw $e;
+        }
+    }
+
+    private function createBeneficiaryInBankFromLocal(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx,
+    ): Beneficiary {
+        try {
+            $externalId = $provider->createBeneficiary($ctx);
+
+            $beneficiary->beneficiary_id = $externalId;
+            $beneficiary->status = SyncStatusEnum::SYNCED->value;
+            $beneficiary->save();
+
+            return $beneficiary;
+        } catch (Throwable $e) {
+            $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
+            $beneficiary->save();
+
+            throw $e;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Beneficiary account sync
+    // -------------------------------------------------------------------------
+
+    private function findBeneficiaryAccount(
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx,
+    ): ?BeneficiaryAccount {
+        $query = BeneficiaryAccount::query()
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('currency', $ctx->currency);
+
+        if (!empty($ctx->iban)) {
+            $query->where('iban', $ctx->iban);
+        } else {
+            $query->where('account_number', $ctx->accountNumber);
+        }
+
+        return $query->first();
+    }
+
+    private function ensureBeneficiaryAccount(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx,
+    ): BeneficiaryAccount {
+        $account = $this->findBeneficiaryAccount($beneficiary, $ctx);
+
+        if ($account !== null) {
+            return $this->syncExistingAccountIfNeeded($provider, $beneficiary, $account, $ctx);
+        }
+
+        return $this->createNewAccountAndSync($provider, $beneficiary, $ctx);
+    }
+
+    private function syncExistingAccountIfNeeded(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        BeneficiaryAccount $account,
+        PreparedPaymentContext $ctx,
+    ): BeneficiaryAccount {
+        if ($account->status === SyncStatusEnum::SYNCED->value && $account->account_id) {
+            return $account;
+        }
+
+        try {
+            // Pass only the external ID — the provider does not need the full Eloquent model.
+            $remote = $provider->searchBeneficiaryAccount($beneficiary->beneficiary_id, $ctx);
+
+            if ($remote !== null) {
+                $account->account_id = $remote->id;
+                $account->status = SyncStatusEnum::SYNCED->value;
+                $account->save();
+
+                return $account;
+            }
+
+            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
+
+        } catch (BeneficiaryNoLongerExistsException) {
+            // The beneficiary was deleted on the bank side (e.g. IBANQ HTTP 410).
+            // Reset both records to LOCAL_ONLY and re-create the beneficiary,
+            // then proceed to create the account as if it were new.
+            $beneficiary->beneficiary_id = null;
+            $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
+            $beneficiary->save();
+
+            $account->account_id = null;
+            $account->status = SyncStatusEnum::LOCAL_ONLY->value;
+            $account->save();
+
+            $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
+
+            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
+
+        } catch (Throwable $e) {
+            $account->status = SyncStatusEnum::SYNC_FAILED->value;
+            $account->save();
+
+            throw $e;
+        }
+    }
+
+    private function createNewAccountAndSync(
+        PaymentProviderInterface $provider,
+        Beneficiary $beneficiary,
+        PreparedPaymentContext $ctx,
+        ?BeneficiaryAccount $existing = null,
+    ): BeneficiaryAccount {
+        $account = $existing ?? new BeneficiaryAccount;
+        $isIndividual = $ctx->profileType === 'individual';
+
+        if ($isIndividual) {
+            $first = trim((string) $ctx->payeeFirstName);
+            $last = trim((string) $ctx->payeeLastName);
+            $holder = trim($first . ' ' . $last);
+        } else {
+            $holder = (string) $ctx->payeeName;
+        }
+
+        $account->beneficiary_id = $beneficiary->id;
+        $account->iban = $ctx->iban;
+        $account->currency = $ctx->currency;
+        $account->swift_bic = $ctx->swiftBic;
+        $account->bank_country = $ctx->bankCountry;
+        $account->account_holder = $ctx->accountHolder;
+        $account->nickname = $holder;
+        $account->default_reference = $ctx->full_reference;
+        $account->status = SyncStatusEnum::LOCAL_ONLY->value;
+        $account->account_number = $ctx->accountNumber;
+        $account->save();
+
+        try {
+            $externalAccountId = $provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
+
+            $account->account_id = $externalAccountId;
+            $account->status = SyncStatusEnum::SYNCED->value;
+            $account->save();
+
+            return $account;
+        } catch (Throwable $e) {
+            $account->status = SyncStatusEnum::SYNC_FAILED->value;
+            $account->save();
+
+            throw $e;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private function saveBeneficiaryAddress(Beneficiary $beneficiary, PreparedPayeeAddress $address): void
     {
-        $errors = $magma->errors ?? [];
-
-        $errors[] = [
-            'stage' => $stage,
-            'error' => $e->getMessage(),
-        ];
-
-        $magma->errors = $errors;
-        $magma->save();
+        $beneficiaryAddress = new BeneficiaryAddress;
+        $beneficiaryAddress->beneficiary_id = $beneficiary->id;
+        $beneficiaryAddress->address_line1 = $address->addressLine1;
+        $beneficiaryAddress->address_line2 = $address->addressLine2;
+        $beneficiaryAddress->city = $address->city;
+        $beneficiaryAddress->postcode = $address->postCode;
+        $beneficiaryAddress->country = $address->country;
+        $beneficiaryAddress->save();
     }
 
     private function buildContext(Payment $payment, MagmaPaymentRequest $magma): PreparedPaymentContext
@@ -217,282 +496,16 @@ readonly class PreparePaymentUseCase
         };
     }
 
-    private function ensureBeneficiary(
-        PaymentProviderInterface $provider,
-        PreparedPaymentContext $ctx
-    ): Beneficiary {
-        // Поиск строго по клиенту — исключает смешение данных между клиентами
-        $beneficiary = Beneficiary::query()
-            ->where('client_id', $ctx->clientId)
-            ->where('unique_reference', $ctx->uniqueReference)
-            ->where('provider', $provider->getProvider()->value)
-            ->first();
-
-        if ($beneficiary !== null) {
-            return $this->syncExistingBeneficiaryIfNeeded($provider, $beneficiary, $ctx);
-        }
-
-        return $this->resolveBeneficiaryViaProvider($provider, $ctx);
-    }
-
-    private function syncExistingBeneficiaryIfNeeded(
-        PaymentProviderInterface $provider,
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): Beneficiary {
-        if ($beneficiary->status === SyncStatusEnum::SYNCED->value && $beneficiary->beneficiary_id) {
-            return $beneficiary;
-        }
-
-        $remote = $provider->searchBeneficiary($ctx);
-
-        if ($remote !== null) {
-            $beneficiary->beneficiary_id = $remote['id'];
-            $beneficiary->status = SyncStatusEnum::SYNCED->value;
-            $beneficiary->save();
-
-            return $beneficiary;
-        }
-
-        return $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
-    }
-
-    private function resolveBeneficiaryViaProvider(
-        PaymentProviderInterface $provider,
-        PreparedPaymentContext $ctx
-    ): Beneficiary {
-        $remote = $provider->searchBeneficiary($ctx);
-
-        if ($remote !== null) {
-            // Проверяем существующего по beneficiary_id строго в рамках клиента
-            $existing = Beneficiary::query()
-                ->where('client_id', $ctx->clientId)
-                ->where('beneficiary_id', $remote['id'])
-                ->where('provider', $provider->getProvider()->value)
-                ->first();
-
-            if ($existing !== null) {
-                return $existing;
-            }
-
-            $beneficiary = new Beneficiary();
-            $beneficiary->client_id = $ctx->clientId;
-            $beneficiary->beneficiary_type = $ctx->profileType;
-            $beneficiary->provider = $provider->getProvider()->value;
-            $beneficiary->first_names = $ctx->payeeFirstName;
-            $beneficiary->last_name = $ctx->payeeLastName;
-            $beneficiary->name = (string) $ctx->payeeName;
-            $beneficiary->unique_reference = $ctx->uniqueReference;
-            $beneficiary->beneficiary_id = $remote['id'];
-            $beneficiary->status = SyncStatusEnum::SYNCED->value;
-            $beneficiary->save();
-
-            $address = $ctx->address;
-            $beneficiaryAddress = new BeneficiaryAddress();
-            $beneficiaryAddress->beneficiary_id = $beneficiary->id;
-            $beneficiaryAddress->address_line1 = $address->addressLine1;
-            $beneficiaryAddress->address_line2 = $address->addressLine2;
-            $beneficiaryAddress->city = $address->city;
-            $beneficiaryAddress->postcode = $address->postCode;
-            $beneficiaryAddress->country = $address->country;
-            $beneficiaryAddress->save();
-
-            return $beneficiary;
-        }
-
-        return $this->createBeneficiaryCompletelyNew($provider, $ctx);
-    }
-
-    private function createBeneficiaryCompletelyNew(
-        PaymentProviderInterface $provider,
-        PreparedPaymentContext $ctx
-    ): Beneficiary {
-        $beneficiary = new Beneficiary();
-        $beneficiary->client_id = $ctx->clientId;
-        $beneficiary->beneficiary_type = $ctx->profileType;
-        $beneficiary->provider = $provider->getProvider()->value;
-        $beneficiary->first_names = $ctx->payeeFirstName;
-        $beneficiary->last_name = $ctx->payeeLastName;
-        $beneficiary->name = (string) $ctx->payeeName;
-        $beneficiary->unique_reference = $ctx->uniqueReference;
-        $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
-        $beneficiary->save();
-
-        $address = $ctx->address;
-        $beneficiaryAddress = new BeneficiaryAddress();
-        $beneficiaryAddress->beneficiary_id = $beneficiary->id;
-        $beneficiaryAddress->address_line1 = $address->addressLine1;
-        $beneficiaryAddress->address_line2 = $address->addressLine2;
-        $beneficiaryAddress->city = $address->city;
-        $beneficiaryAddress->postcode = $address->postCode;
-        $beneficiaryAddress->country = $address->country;
-        $beneficiaryAddress->save();
-
-        try {
-            $externalId = $provider->createBeneficiary($ctx);
-
-            $beneficiary->beneficiary_id = $externalId;
-            $beneficiary->status = SyncStatusEnum::SYNCED->value;
-            $beneficiary->save();
-
-            return $beneficiary;
-        } catch (Throwable $e) {
-            $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
-            $beneficiary->save();
-
-            throw $e;
-        }
-    }
-
-    private function createBeneficiaryInBankFromLocal(
-        PaymentProviderInterface $provider,
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): Beneficiary {
-        try {
-            $externalId = $provider->createBeneficiary($ctx);
-
-            $beneficiary->beneficiary_id = $externalId;
-            $beneficiary->status = SyncStatusEnum::SYNCED->value;
-            $beneficiary->save();
-
-            return $beneficiary;
-        } catch (Throwable $e) {
-            $beneficiary->status = SyncStatusEnum::SYNC_FAILED->value;
-            $beneficiary->save();
-
-            throw $e;
-        }
-    }
-
-    // -------------------------------------------------
-    // BeneficiaryAccount
-    // -------------------------------------------------
-
-    private function findBeneficiaryAccount(Beneficiary $beneficiary, PreparedPaymentContext $ctx): ?BeneficiaryAccount
+    private function logMagmaError(MagmaPaymentRequest $magma, string $stage, Throwable $e): void
     {
-        $query = BeneficiaryAccount::query()
-            ->where('beneficiary_id', $beneficiary->id)
-            ->where('currency', $ctx->currency);
+        $errors = $magma->errors ?? [];
 
-        if (!empty($ctx->iban)) {
-            $query->where('iban', $ctx->iban);
-        } else {
-            $query->where('account_number', $ctx->accountNumber);
-        }
+        $errors[] = [
+            'stage' => $stage,
+            'error' => $e->getMessage(),
+        ];
 
-        return $query->first();
-    }
-
-    private function ensureBeneficiaryAccount(
-        PaymentProviderInterface $provider,
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx
-    ): BeneficiaryAccount {
-        $query = BeneficiaryAccount::query()
-            ->where('beneficiary_id', $beneficiary->id)
-            ->where('currency', $ctx->currency);
-
-        if (!empty($ctx->iban)) {
-            $query->where('iban', $ctx->iban);
-        } else {
-            $query->where('account_number', $ctx->accountNumber);
-        }
-
-        $account = $query->first();
-
-        if ($account !== null) {
-            return $this->syncExistingAccountIfNeeded($provider, $beneficiary, $account, $ctx);
-        }
-
-        return $this->createNewAccountAndSync($provider, $beneficiary, $ctx);
-    }
-
-    private function syncExistingAccountIfNeeded(
-        PaymentProviderInterface $provider,
-        Beneficiary $beneficiary,
-        BeneficiaryAccount $account,
-        PreparedPaymentContext $ctx,
-    ): BeneficiaryAccount {
-        if ($account->status === SyncStatusEnum::SYNCED->value && $account->account_id) {
-            return $account;
-        }
-
-        try {
-            $remote = $provider->searchBeneficiaryAccount($beneficiary, $ctx);
-
-            if ($remote !== null) {
-                $account->account_id = $remote['id'];
-                $account->status = SyncStatusEnum::SYNCED->value;
-                $account->save();
-
-                return $account;
-            }
-
-            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
-        } catch (IbanqBeneficiaryDeletedException) {
-            $beneficiary->beneficiary_id = null;
-            $beneficiary->status = SyncStatusEnum::LOCAL_ONLY->value;
-            $beneficiary->save();
-
-            $account->account_id = null;
-            $account->status = SyncStatusEnum::LOCAL_ONLY->value;
-            $account->save();
-
-            $this->createBeneficiaryInBankFromLocal($provider, $beneficiary, $ctx);
-
-            return $this->createNewAccountAndSync($provider, $beneficiary, $ctx, $account);
-        } catch (Throwable $e) {
-            $account->status = SyncStatusEnum::SYNC_FAILED->value;
-            $account->save();
-
-            throw $e;
-        }
-    }
-
-    private function createNewAccountAndSync(
-        PaymentProviderInterface $provider,
-        Beneficiary $beneficiary,
-        PreparedPaymentContext $ctx,
-        ?BeneficiaryAccount $existing = null,
-    ): BeneficiaryAccount {
-        $account = $existing ?? new BeneficiaryAccount;
-        $isIndividual = $ctx->profileType === 'individual';
-
-        if ($isIndividual) {
-            $first = trim((string) $ctx->payeeFirstName);
-            $last = trim((string) $ctx->payeeLastName);
-
-            $holder = trim($first . ' ' . $last);
-        } else {
-            $holder = (string) $ctx->payeeName;
-        }
-
-        $account->beneficiary_id = $beneficiary->id;
-        $account->iban = $ctx->iban;
-        $account->currency = $ctx->currency;
-        $account->swift_bic = $ctx->swiftBic;
-        $account->bank_country = $ctx->bankCountry;
-        $account->account_holder = $ctx->accountHolder;
-        $account->nickname = $holder;
-        $account->default_reference = $ctx->full_reference;
-        $account->status = SyncStatusEnum::LOCAL_ONLY->value;
-        $account->account_number = $ctx->accountNumber;
-        $account->save();
-
-        try {
-            $externalAccountId = $provider->createBeneficiaryAccount($beneficiary, $account, $ctx);
-
-            $account->account_id = $externalAccountId;
-            $account->status = SyncStatusEnum::SYNCED->value;
-            $account->save();
-
-            return $account;
-        } catch (Throwable $e) {
-            $account->status = SyncStatusEnum::SYNC_FAILED->value;
-            $account->save();
-
-            throw $e;
-        }
+        $magma->errors = $errors;
+        $magma->save();
     }
 }

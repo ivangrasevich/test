@@ -38,7 +38,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
- * @property-read Beneficiary $beneficiary
+ * @property-read Beneficiary|null $beneficiary
  *
  * @method static Builder|BeneficiaryAccount newModelQuery()
  * @method static Builder|BeneficiaryAccount newQuery()

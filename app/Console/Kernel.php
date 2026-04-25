@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Console;
@@ -12,7 +13,6 @@ class Kernel extends ConsoleKernel
     /**
      * Define the application's command schedule.
      *
-     * @param  Schedule  $schedule
      * @return void
      */
     protected function schedule(Schedule $schedule)
@@ -21,7 +21,7 @@ class Kernel extends ConsoleKernel
 
         $schedule->command(SyncPaymentStatusesCommand::class)
             ->everyFiveMinutes()
-            ->withoutOverlapping()
+            ->withoutOverlapping(10) // release lock after 10 minutes so a crashed worker does not block forever
             ->runInBackground();
     }
 
