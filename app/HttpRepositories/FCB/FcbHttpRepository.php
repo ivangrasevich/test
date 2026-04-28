@@ -73,7 +73,7 @@ class FcbHttpRepository implements FcbHttpRepositoryInterface
             ->withMiddleware(new OutgoingHttpApiLogger())
             ->acceptJson()
             ->asJson()
-            ->connectTimeout(30)
+            ->connectTimeout(60)
             ->timeout(60);
     }
 
