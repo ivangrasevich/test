@@ -133,8 +133,6 @@ final class PaymentController extends Controller
         ];
 
         if (!in_array($payment->status, $allowedStatuses, true)) {
-            $this->notify()->addError('Changes are allowed only for payments on review or with a bank error.');
-
             return redirect()
                 ->route('admin.payments.edit', $payment)
                 ->withErrors([
