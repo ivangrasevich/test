@@ -76,9 +76,7 @@ class Payment extends Model
     /**
      * Фильтрация по данным запроса (status, beneficiary_name, iban).
      *
-     * @param Builder $query
-     * @param array<string, mixed> $filters
-     * @return Builder
+     * @param  array<string, mixed>  $filters
      */
     public function scopeFilterRequest(Builder $query, array $filters): Builder
     {
@@ -108,6 +106,14 @@ class Payment extends Model
 
             $query->whereHas('beneficiaryAccount', static function (Builder $q) use ($acc): void {
                 $q->where('account_number', $acc);
+            });
+        }
+
+        if (!empty($filters['transaction_id'])) {
+            $txId = trim((string) $filters['transaction_id']);
+
+            $query->whereHas('magmaPaymentRequest', static function (Builder $q) use ($txId): void {
+                $q->where('transaction_id', $txId);
             });
         }
 

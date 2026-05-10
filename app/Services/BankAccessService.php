@@ -9,6 +9,9 @@ use App\Models\Payment;
 
 class BankAccessService
 {
+    /** @var array<int, string[]> */
+    private array $cache = [];
+
     /**
      * Returns the list of bank provider values the user is allowed to access.
      *
@@ -16,7 +19,11 @@ class BankAccessService
      */
     public function allowedBanksFor(User $user): array
     {
-        return $user->bankAccesses()->pluck('bank')->all();
+        if (!isset($this->cache[$user->id])) {
+            $this->cache[$user->id] = $user->bankAccesses()->pluck('bank')->all();
+        }
+
+        return $this->cache[$user->id];
     }
 
     public function canAccessPayment(User $user, Payment $payment): bool

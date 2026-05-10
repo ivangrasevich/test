@@ -59,8 +59,8 @@
                 countEl.textContent = selected;
 
                 const enable = selected > 0;
-                approveBtn.disabled = !(enable && canApprove);
-                cancelBtn.disabled  = !(enable && canCancel);
+                if (approveBtn) approveBtn.disabled = !(enable && canApprove);
+                if (cancelBtn)  cancelBtn.disabled  = !(enable && canCancel);
 
                 if (!selectAll) return;
                 if (active.length === 0) { selectAll.checked = false; selectAll.indeterminate = false; return; }
@@ -74,9 +74,9 @@
                 btn.innerHTML =
                     `<span class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>${text}`;
 
-                approveBtn.disabled = true;
-                cancelBtn.disabled = true;
-                if (selectAll) selectAll.disabled = true;
+                if (approveBtn) approveBtn.disabled = true;
+                if (cancelBtn)  cancelBtn.disabled  = true;
+                if (selectAll)  selectAll.disabled  = true;
             };
 
             document.addEventListener('change', (e) => {
@@ -88,13 +88,28 @@
                 }
             });
 
+            let cancelConfirmed = false;
+
             form.addEventListener('submit', (e) => {
                 const submitter = e.submitter;
-                const btn = (submitter && (submitter.id === 'btn-bulk-approve' || submitter.id === 'btn-bulk-cancel'))
-                    ? submitter
-                    : approveBtn;
 
-                setLoading(btn, btn.dataset.loadingText || 'Loading...');
+                if (submitter?.id === 'btn-bulk-cancel' && !cancelConfirmed) {
+                    e.preventDefault();
+                    $('#bulk-cancel-modal').modal('show');
+                    return;
+                }
+
+                const btn = (submitter && (submitter.id === 'btn-bulk-cancel'))
+                    ? submitter
+                    : (approveBtn || cancelBtn);
+
+                if (btn) setLoading(btn, btn.dataset.loadingText || 'Loading...');
+            });
+
+            document.getElementById('cancel-confirm-ok')?.addEventListener('click', () => {
+                cancelConfirmed = true;
+                $('#bulk-cancel-modal').modal('hide');
+                cancelBtn?.click();
             });
 
             setEnabled();
@@ -123,6 +138,27 @@
             'groupStatuses' => $groupStatuses,
         ])
 
+        @if($currentGroup !== 'processed')
+        {{-- Bulk cancel confirmation modal --}}
+        <div class="modal fade" id="bulk-cancel-modal" tabindex="-1" role="dialog">
+            <div class="modal-dialog" role="document">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title">Cancel Payments</h5>
+                        <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong>Are you sure you want to cancel the selected payments?</strong></p>
+                        <p class="text-danger mb-0">This action cannot be undone. The selected payments will be permanently cancelled and the customers will be notified.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">No, go back</button>
+                        <button type="button" class="btn btn-danger" id="cancel-confirm-ok">Yes, cancel payments</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <form id="bulk-actions" method="POST" class="mb-3">
             @csrf
             <input type="hidden" name="group" value="{{ $currentGroup }}">
@@ -130,6 +166,7 @@
             <input type="hidden" name="beneficiary_name" value="{{ $filters['beneficiary_name'] ?? '' }}">
             <input type="hidden" name="iban" value="{{ $filters['iban'] ?? '' }}">
             <input type="hidden" name="account_number" value="{{ $filters['account_number'] ?? '' }}">
+            <input type="hidden" name="transaction_id" value="{{ $filters['transaction_id'] ?? '' }}">
 
             <div class="card">
                 <div class="card-body d-flex flex-wrap align-items-center justify-content-between">
@@ -138,7 +175,8 @@
                             Selected: <span id="selected-count">0</span>
                         </div>
 
-                        <button type="submit"
+                        {{-- Approve from list disabled: approve only inside the payment --}}
+                        {{-- <button type="submit"
                                 class="btn btn-sm btn-success mr-2"
                                 id="btn-bulk-approve"
                                 formaction="{{ route('admin.payments.bulkApprove') }}"
@@ -146,7 +184,7 @@
                                 data-can="{{ $canApprove ? 1 : 0 }}"
                                 @unless($canApprove) disabled @endunless>
                             Approve
-                        </button>
+                        </button> --}}
 
                         <button type="submit"
                                 class="btn btn-sm btn-outline-danger"
@@ -166,6 +204,7 @@
                 </div>
             </div>
         </form>
+        @endif
 
         <div class="card">
             <div class="card-body p-0">
@@ -173,11 +212,13 @@
                     <table class="table table-striped mb-0 sticky-head">
                         <thead>
                         <tr class="text-nowrap">
+                            @if($currentGroup !== 'processed')
                             <th style="width: 36px;">
                                 <input type="checkbox" id="select-all">
                             </th>
+                            @endif
                             <th style="width: 140px;">Created</th>
-                            <th style="width: 110px;">Type</th>
+                            <th>Transaction ID</th>
                             <th style="width: 140px;">Status</th>
                             <th class="d-none d-xl-table-cell" style="width: 160px;">Bank status</th>
                             <th class="text-end" style="width: 120px;">Amount</th>
@@ -191,10 +232,10 @@
                         </thead>
                         <tbody>
                         @forelse ($payments as $payment)
-                            @include('admin.views.bank.payments.partials._row', ['payment' => $payment])
+                            @include('admin.views.bank.payments.partials._row', ['payment' => $payment, 'currentGroup' => $currentGroup])
                         @empty
                             <tr>
-                                <td colspan="12" class="text-center text-muted py-4">No payments found.</td>
+                                <td colspan="{{ $currentGroup === 'processed' ? 11 : 12 }}" class="text-center text-muted py-4">No payments found.</td>
                             </tr>
                         @endforelse
                         </tbody>
