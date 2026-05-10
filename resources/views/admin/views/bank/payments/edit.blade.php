@@ -224,6 +224,18 @@
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>General information</span>
+
+                    @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
+                        @can('payments_cancel')
+                            <form id="form-cancel-payment" action="{{ route('admin.payments.bulkCancel') }}" method="POST" data-loading-form class="ml-auto">
+                                @csrf
+                                <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
+                                <button type="button" class="btn btn-sm btn-danger" id="btn-cancel-payment">
+                                    Cancel payment
+                                </button>
+                            </form>
+                        @endcan
+                    @endif
                 </div>
 
                 <div class="card-body">
@@ -362,11 +374,8 @@
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between text-muted">
-                        <div>Actioned by: <strong
-                                class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                        <div>Actioned at: <strong
-                                class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
-                        </div>
+                        <div>Actioned by: <strong class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
+                        <div>Actioned at: <strong class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong></div>
                     </div>
                 </div>
             </div>
@@ -597,7 +606,7 @@
                         </small>
 
                         @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                            <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div class="mt-3">
                                 <form id="form-approve" action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
                                     @csrf
                                     <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
@@ -610,19 +619,6 @@
                                         Approve
                                     </button>
                                 </form>
-
-                                @can('payments_cancel')
-                                    <form id="form-cancel-payment" action="{{ route('admin.payments.bulkCancel') }}" method="POST" data-loading-form>
-                                        @csrf
-                                        <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
-
-                                        <button type="button"
-                                                class="btn btn-outline-danger"
-                                                id="btn-cancel-payment">
-                                            Cancel
-                                        </button>
-                                    </form>
-                                @endcan
                             </div>
                         @else
                             <div class="mt-3">
