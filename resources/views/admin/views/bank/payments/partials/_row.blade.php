@@ -8,6 +8,7 @@
 @endphp
 
 <tr class="text-nowrap">
+    @if($currentGroup !== 'processed')
     <td>
         <input type="checkbox"
                class="js-payment-checkbox"
@@ -17,8 +18,9 @@
                form="bulk-actions"
             @disabled(!$isOnReview)>
     </td>
+    @endif
     <td>{{ $payment->created_at?->format('Y-m-d H:i') ?? '—' }}</td>
-    <td>{{ $payment->type }}</td>
+    <td>{{ $payment->magmaPaymentRequest->transaction_id }}</td>
 
     <td>
         @include('admin.views.bank.payments.partials._status_badge', ['status' => $payment->status])
@@ -56,7 +58,7 @@
     </td>
 
     <td class="text-end">
-        <a href="{{ route('admin.payments.edit', $payment) }}"
+        <a href="{{ route('admin.payments.edit', $payment) }}?group={{ $currentGroup }}"
            class="btn btn-sm btn-outline-primary">
             Open
         </a>

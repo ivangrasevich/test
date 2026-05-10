@@ -40,7 +40,7 @@ final class PaymentController extends Controller
             : PaymentStatusEnum::reviewStatuses();
 
         $groupStatusValues = array_map(
-            static fn(PaymentStatusEnum $s) => $s->value,
+            static fn (PaymentStatusEnum $s) => $s->value,
             $groupStatusesEnum
         );
 
@@ -54,6 +54,7 @@ final class PaymentController extends Controller
             'beneficiary_name' => $request->get('beneficiary_name'),
             'iban' => $request->get('iban'),
             'account_number' => $request->get('account_number'),
+            'transaction_id' => $request->get('transaction_id'),
         ];
 
         $payments = Payment::query()
@@ -63,6 +64,9 @@ final class PaymentController extends Controller
                 },
                 'beneficiaryAccount.beneficiary' => static function ($q) {
                     $q->select('id', 'name', 'provider');
+                },
+                'magmaPaymentRequest' => static function ($q) {
+                    $q->select('id', 'transaction_id');
                 },
             ])
             ->forUser($this->webUser())
@@ -178,7 +182,7 @@ final class PaymentController extends Controller
 
         if (empty($ids)) {
             return redirect()
-                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']))
                 ->withErrors(['general' => 'Select at least one payment.']);
 
         }
@@ -200,13 +204,13 @@ final class PaymentController extends Controller
                 $useCase->execute($payment->id, $userId);
             } catch (Throwable $e) {
                 return redirect()
-                    ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                    ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']))
                     ->withErrors(['general' => $e->getMessage()]);
             }
         }
 
         return redirect()
-            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']));
     }
 
     public function bulkCancel(Request $request): RedirectResponse
@@ -214,7 +218,7 @@ final class PaymentController extends Controller
         $ids = (array) $request->input('payment_ids', []);
         if (empty($ids)) {
             return redirect()
-                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']))
+                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']))
                 ->withErrors(['general' => 'Select at least one payment.']);
         }
 
@@ -234,7 +238,7 @@ final class PaymentController extends Controller
             });
 
         return redirect()
-            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number']));
+            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']));
     }
 
     private function webUser(): User
