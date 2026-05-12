@@ -178,7 +178,7 @@
                 showConfirm({
                     title: 'Cancel Payment',
                     body:  '<p class="mb-1"><strong>Are you sure you want to cancel this payment?</strong></p>' +
-                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently cancelled and the customer will be notified.</p>',
+                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently cancelled.</p>',
                     okClass:   'btn-danger',
                     okText:    'Yes, cancel payment',
                     onConfirm: function () { submitWithLoading(formCancel, btnCancel, 'Cancelling...'); },
@@ -194,7 +194,7 @@
                 showConfirm({
                     title: 'Mark Payment as Failed',
                     body:  '<p class="mb-1"><strong>Are you sure you want to mark this payment as failed?</strong></p>' +
-                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently blocked and the customer will be notified.</p>',
+                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently blocked.</p>',
                     okClass:   'btn-danger',
                     okText:    'Yes, mark as failed',
                     countdown: 5,
