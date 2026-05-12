@@ -213,6 +213,26 @@ final class PaymentController extends Controller
             ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']));
     }
 
+    public function markAsFailed(Payment $payment): RedirectResponse
+    {
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
+
+        if (!PaymentStatusEnum::from($payment->status)->isMarkableAsFailed()) {
+            return redirect()
+                ->route('admin.payments.edit', $payment)
+                ->withErrors(['general' => 'Payment can only be marked as failed when it is on review.']);
+        }
+
+        $payment->status = PaymentStatusEnum::FAILED->value;
+        $payment->approved_by_id = $this->webUser()->id;
+        $payment->approved_at = now();
+        $payment->save();
+
+        return redirect()
+            ->route('admin.payments.edit', $payment)
+            ->with('success', 'Payment has been marked as failed.');
+    }
+
     public function bulkCancel(Request $request): RedirectResponse
     {
         $ids = (array) $request->input('payment_ids', []);
