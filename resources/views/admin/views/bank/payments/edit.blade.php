@@ -185,6 +185,23 @@
                 });
             });
         }
+
+        // Mark as failed
+        const btnFail = document.getElementById('btn-mark-failed');
+        const formFail = document.getElementById('form-mark-failed');
+        if (btnFail && formFail) {
+            btnFail.addEventListener('click', function () {
+                showConfirm({
+                    title: 'Mark Payment as Failed',
+                    body:  '<p class="mb-1"><strong>Are you sure you want to mark this payment as failed?</strong></p>' +
+                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently blocked and the customer will be notified.</p>',
+                    okClass:   'btn-danger',
+                    okText:    'Yes, mark as failed',
+                    countdown: 5,
+                    onConfirm: function () { submitWithLoading(formFail, btnFail, 'Processing...'); },
+                });
+            });
+        }
     });
 </script>
 @endpush
@@ -382,8 +399,19 @@
 
             {{-- Beneficiary info + inline form --}}
             <div class="card mb-4">
-                <div class="card-header">
-                    Beneficiary
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Beneficiary</span>
+
+                    @if(PaymentStatusEnum::from($payment->status)->isMarkableAsFailed())
+                        @can('payments_cancel')
+                            <form id="form-mark-failed" action="{{ route('admin.payments.markAsFailed', $payment) }}" method="POST" class="ml-auto">
+                                @csrf
+                                <button type="button" class="btn btn-sm btn-danger" id="btn-mark-failed">
+                                    Mark as failed
+                                </button>
+                            </form>
+                        @endcan
+                    @endif
                 </div>
                 <div class="card-body">
                     <p><strong>Provider:</strong> {{ $beneficiary?->provider ?? '—' }}</p>

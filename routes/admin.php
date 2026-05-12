@@ -60,6 +60,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
             Route::post('{payment}/retry-validation', [PaymentController::class, 'retryValidation'])
                 ->name('retryValidation')->middleware('can:payments_update');
 
+            Route::post('{payment}/fail', [PaymentController::class, 'markAsFailed'])->name('markAsFailed')->middleware('can:payments_cancel');
+
             Route::post('bulk/approve', [PaymentController::class, 'bulkApprove'])->name('bulkApprove')->middleware('can:payments_approve');
             Route::post('bulk/cancel', [PaymentController::class, 'bulkCancel'])->name('bulkCancel')->middleware('can:payments_cancel');
         });

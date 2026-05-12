@@ -52,6 +52,11 @@ enum PaymentStatusEnum: string
         return $this === self::ON_REVIEW || $this === self::CREATED_IN_BANK;
     }
 
+    public function isMarkableAsFailed(): bool
+    {
+        return $this === self::ON_REVIEW;
+    }
+
     public static function notifyStatuses(): array
     {
         return [
