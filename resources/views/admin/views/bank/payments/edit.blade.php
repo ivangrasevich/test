@@ -144,6 +144,7 @@
                            '<p class="text-warning mb-0">Make sure the updated values are correct before sending to bank.</p>',
                     okClass:   'btn-primary',
                     okText:    'Yes, update',
+                    countdown: 3,
                     onConfirm: function () { submitWithLoading(formUpdate, btnUpdate, 'Updating...'); },
                 });
             });
@@ -181,6 +182,7 @@
                            '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently cancelled.</p>',
                     okClass:   'btn-danger',
                     okText:    'Yes, cancel payment',
+                    countdown: 3,
                     onConfirm: function () { submitWithLoading(formCancel, btnCancel, 'Cancelling...'); },
                 });
             });

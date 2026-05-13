@@ -106,7 +106,35 @@
                 if (btn) setLoading(btn, btn.dataset.loadingText || 'Loading...');
             });
 
-            document.getElementById('cancel-confirm-ok')?.addEventListener('click', () => {
+            const cancelConfirmOk = document.getElementById('cancel-confirm-ok');
+
+            $('#bulk-cancel-modal').on('show.bs.modal', function () {
+                if (!cancelConfirmOk) return;
+                const baseText = 'Yes, cancel payments';
+                let remaining = 3;
+                cancelConfirmOk.disabled = true;
+                cancelConfirmOk.textContent = baseText + ' (' + remaining + ')';
+                remaining--;
+
+                const timer = setInterval(function () {
+                    if (remaining > 0) {
+                        cancelConfirmOk.textContent = baseText + ' (' + remaining + ')';
+                        remaining--;
+                    } else {
+                        clearInterval(timer);
+                        cancelConfirmOk.disabled = false;
+                        cancelConfirmOk.textContent = baseText;
+                    }
+                }, 1000);
+
+                $('#bulk-cancel-modal').one('hidden.bs.modal', function () {
+                    clearInterval(timer);
+                    cancelConfirmOk.disabled = false;
+                    cancelConfirmOk.textContent = baseText;
+                });
+            });
+
+            cancelConfirmOk?.addEventListener('click', () => {
                 cancelConfirmed = true;
                 $('#bulk-cancel-modal').modal('hide');
                 cancelBtn?.click();
