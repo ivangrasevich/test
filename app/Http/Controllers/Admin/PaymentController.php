@@ -155,6 +155,8 @@ final class PaymentController extends Controller
                 ->withErrors(['general' => $e->getMessage()]);
         }
 
+        session()->flash('general_success', 'Payment data updated successfully.');
+
         return redirect()->route('admin.payments.edit', $payment);
     }
 

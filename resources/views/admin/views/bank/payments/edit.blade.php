@@ -210,6 +210,15 @@
 
 @section('content')
 
+    @if(session('general_success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert" data-auto-dismiss="4000">
+            {{ session('general_success') }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    @endif
+
     {{-- Shared confirmation modal --}}
     <div class="modal fade" id="action-confirm-modal" tabindex="-1" role="dialog" aria-labelledby="action-confirm-title" aria-hidden="true">
         <div class="modal-dialog" role="document">
@@ -454,17 +463,6 @@
 
                 </div>
             </div>
-
-            @if ($errors->any())
-                <div class="alert alert-danger">
-                    <ul class="mb-0">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
         </div>
 
         {{-- RIGHT COLUMN: Magma + Approve --}}
@@ -636,7 +634,7 @@
                         </small>
 
                         @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                            <div class="mt-3">
+                            <div class="mt-3 d-flex justify-content-end">
                                 <form id="form-approve" action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
                                     @csrf
                                     <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
@@ -651,9 +649,9 @@
                                 </form>
                             </div>
                         @else
-                            <div class="mt-3">
+                            <div class="mt-3 d-flex justify-content-end">
                                 <button type="button" class="btn btn-secondary btn-sm" disabled>
-                                    Approve and send to Bank
+                                    Approve
                                 </button>
                             </div>
                         @endif
