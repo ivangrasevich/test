@@ -635,10 +635,8 @@
 
                         @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
                             <div class="mt-3 d-flex justify-content-end">
-                                <form id="form-approve" action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
+                                <form id="form-approve" action="{{ route('admin.payments.approve', $payment) }}" method="POST" data-loading-form>
                                     @csrf
-                                    <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
-                                    <input type="hidden" name="redirect_back" value="1">
 
                                     <button type="button"
                                             class="btn btn-success"

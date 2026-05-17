@@ -15,7 +15,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\Factory;
-use App\Jobs\Payments\ApprovePaymentJob;
+use App\UseCases\Payments\ApprovePaymentUseCase;
 use App\DTOs\Payment\UpdateBeneficiaryDataDTO;
 use App\UseCases\Payments\CancelPaymentUseCase;
 use App\UseCases\Payments\UpdatePaymentUseCase;
@@ -179,27 +179,21 @@ final class PaymentController extends Controller
             ->with('success', 'Account validation passed. Payment moved to ON_REVIEW.');
     }
 
-    public function bulkApprove(Request $request): RedirectResponse
+    public function approve(Payment $payment, ApprovePaymentUseCase $useCase): RedirectResponse
     {
-        $ids = (array) $request->input('payment_ids', []);
+        abort_if(!$this->bankAccessService->canAccessPayment($this->webUser(), $payment), 403);
 
-        if (empty($ids)) {
+        try {
+            $useCase->execute($payment->id, $this->webUser()->id);
+        } catch (Throwable $e) {
             return redirect()
-                ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']))
-                ->withErrors(['general' => 'Select at least one payment.']);
+                ->route('admin.payments.edit', $payment)
+                ->withErrors(['general' => $e->getMessage()]);
         }
 
-        $user = $this->webUser();
-
-        Payment::query()
-            ->forUser($user)
-            ->whereIn('id', $ids)
-            ->where('status', PaymentStatusEnum::ON_REVIEW->value)
-            ->pluck('id')
-            ->each(fn (int $id) => ApprovePaymentJob::dispatch($id, $user->id));
-
         return redirect()
-            ->route('admin.payments.index', $request->only(['group', 'status', 'beneficiary_name', 'iban', 'account_number', 'transaction_id']));
+            ->route('admin.payments.edit', $payment)
+            ->with('general_success', 'Payment has been approved and submitted to the bank.');
     }
 
     public function markAsFailed(Payment $payment): RedirectResponse

@@ -5,7 +5,6 @@
     /** @var Paginator|Payment[] $payments */
     $currentGroup = $group ?? 'review';
 
-    $canApprove = auth()->user()->can('payments_approve');
     $canCancel  = auth()->user()->can('payments_cancel');
 @endphp
 
@@ -43,13 +42,11 @@
             const form = document.getElementById('bulk-actions');
             if (!form) return;
 
-            const approveBtn = document.getElementById('btn-bulk-approve');
             const cancelBtn  = document.getElementById('btn-bulk-cancel');
             const countEl    = document.getElementById('selected-count');
             const selectAll  = document.getElementById('select-all');
 
             const boxes = () => Array.from(document.querySelectorAll('.js-payment-checkbox'));
-            const canApprove = approveBtn?.dataset?.can === '1';
             const canCancel  = cancelBtn?.dataset?.can === '1';
 
             const setEnabled = () => {
@@ -59,7 +56,6 @@
                 countEl.textContent = selected;
 
                 const enable = selected > 0;
-                if (approveBtn) approveBtn.disabled = !(enable && canApprove);
                 if (cancelBtn)  cancelBtn.disabled  = !(enable && canCancel);
 
                 if (!selectAll) return;
@@ -74,7 +70,6 @@
                 btn.innerHTML =
                     `<span class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>${text}`;
 
-                if (approveBtn) approveBtn.disabled = true;
                 if (cancelBtn)  cancelBtn.disabled  = true;
                 if (selectAll)  selectAll.disabled  = true;
             };
@@ -99,11 +94,7 @@
                     return;
                 }
 
-                const btn = (submitter && (submitter.id === 'btn-bulk-cancel'))
-                    ? submitter
-                    : (approveBtn || cancelBtn);
-
-                if (btn) setLoading(btn, btn.dataset.loadingText || 'Loading...');
+                if (cancelBtn) setLoading(cancelBtn, cancelBtn.dataset.loadingText || 'Loading...');
             });
 
             const cancelConfirmOk = document.getElementById('cancel-confirm-ok');
@@ -202,17 +193,6 @@
                         <div class="mr-3 text-muted">
                             Selected: <span id="selected-count">0</span>
                         </div>
-
-                        {{-- Approve from list disabled: approve only inside the payment --}}
-                        {{-- <button type="submit"
-                                class="btn btn-sm btn-success mr-2"
-                                id="btn-bulk-approve"
-                                formaction="{{ route('admin.payments.bulkApprove') }}"
-                                data-loading-text="Approving..."
-                                data-can="{{ $canApprove ? 1 : 0 }}"
-                                @unless($canApprove) disabled @endunless>
-                            Approve
-                        </button> --}}
 
                         <button type="submit"
                                 class="btn btn-sm btn-outline-danger"
