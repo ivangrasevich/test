@@ -46,6 +46,16 @@
                        value="{{ $filters['account_number'] ?? '' }}">
             </div>
 
+            {{-- Transaction ID --}}
+            <div class="col-12 col-md-3 mb-2">
+                <label class="form-label mb-1">Transaction ID</label>
+                <input type="text"
+                       name="transaction_id"
+                       class="form-control form-control-sm"
+                       placeholder="Exact match"
+                       value="{{ $filters['transaction_id'] ?? '' }}">
+            </div>
+
             {{-- Buttons: отдельной строкой (и с отступом), чтобы не прилипали --}}
             <div class="col-12 mt-2 d-flex justify-content-end">
                 <button type="submit" class="btn btn-sm btn-primary mr-2">
