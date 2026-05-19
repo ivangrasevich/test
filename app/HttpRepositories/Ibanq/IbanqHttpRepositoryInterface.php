@@ -1,17 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\HttpRepositories\Ibanq;
 
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
-use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
-use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiariesRequestDTO;
-use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
-use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
 use App\HttpRepositories\Ibanq\Requests\CreateBeneficiaryAccountRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreatePaymentRequestDTO;
+use App\HttpRepositories\Ibanq\Requests\CreateThirdPartyPaymentRequestDTO;
+use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiariesResponseList;
 use App\HttpRepositories\Ibanq\Responses\IbanqBeneficiaryAccountListResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqPaymentResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletResponse;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletsResponseList;
+use App\HttpRepositories\Ibanq\Responses\IbanqWalletTransactionsResponse;
 
 interface IbanqHttpRepositoryInterface
 {
@@ -42,4 +44,6 @@ interface IbanqHttpRepositoryInterface
     public function viewPayment(string $id): IbanqPaymentResponse;
 
     public function createThirdPartyPayment(CreateThirdPartyPaymentRequestDTO $dto): string;
+
+    public function walletTransactionsV2(string $walletId, string $currency, array $query = []): IbanqWalletTransactionsResponse;
 }

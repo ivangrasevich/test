@@ -6,6 +6,7 @@ namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use App\Console\Commands\SyncPaymentStatusesCommand;
+use App\Console\Commands\ResetStuckStatementRequestsCommand;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
 class Kernel extends ConsoleKernel
@@ -22,6 +23,11 @@ class Kernel extends ConsoleKernel
         $schedule->command(SyncPaymentStatusesCommand::class)
             ->everyFiveMinutes()
             ->withoutOverlapping(10) // release lock after 10 minutes so a crashed worker does not block forever
+            ->runInBackground();
+
+        $schedule->command(ResetStuckStatementRequestsCommand::class)
+            ->everyFiveMinutes()
+            ->withoutOverlapping(5)
             ->runInBackground();
     }
 

@@ -10,12 +10,11 @@ final class IbanqWalletResponse extends Data
 {
     public function __construct(
         public string $id,
-        public string $accountName,
+        public ?string $accountName,
         public string $iban,
         public ?string $swiftBic,
         public string $accountNumber,
         public string $sortCode,
-        public array $balances,
-        public array $meta,
+        public array $balances = [],
     ) {}
 }
