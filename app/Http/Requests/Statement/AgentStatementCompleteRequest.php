@@ -19,7 +19,6 @@ class AgentStatementCompleteRequest extends FormRequest
     {
         return [
             'status' => ['required', 'in:completed,failed'],
-            'error_code' => ['required_if:status,failed', 'string', 'max:100'],
             'error_message' => ['required_if:status,failed', 'string'],
 
             'data' => ['required_if:status,completed', 'array'],
