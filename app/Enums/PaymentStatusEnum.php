@@ -49,7 +49,7 @@ enum PaymentStatusEnum: string
 
     public function isCancellable(): bool
     {
-        return $this === self::ON_REVIEW || $this === self::CREATED_IN_BANK;
+        return $this === self::ON_REVIEW;
     }
 
     public function isMarkableAsFailed(): bool
