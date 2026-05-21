@@ -11,7 +11,7 @@ use App\Models\ClientProviderConfig;
 use Illuminate\Support\Facades\Crypt;
 
 /**
- * Инициализирует клиента Botswana, его провайдер-конфиги и webhook-настройки.
+ * Инициализирует клиента Magma Mauritius, его провайдер-конфиги и webhook-настройки.
  *
  * Запустить после миграций:
  *   php artisan db:seed --class=ClientSeeder
@@ -22,26 +22,25 @@ class ClientSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->seedBotswana();
+        $this->seedMagmaMauritius();
     }
 
-    private function seedBotswana(): void
+    private function seedMagmaMauritius(): void
     {
         $gateKey = (string) config('services.gate.access_key', '');
 
         if (empty($gateKey)) {
-            $this->command->error('ClientSeeder: GATE_ACCESS_KEY is not set. Skipping Botswana client creation.');
+            $this->command->error('ClientSeeder: GATE_ACCESS_KEY is not set. Skipping Magma Mauritius client creation.');
 
             return;
         }
 
         $webhookToken = (string) config('services.magma.access_key', '');
 
-        // Создаём клиента или обновляем если уже существует
         $client = Client::query()->updateOrCreate(
-            ['slug' => 'botswana'],
+            ['slug' => 'magma_mauritius'],
             [
-                'name'           => 'Botswana',
+                'name'           => 'Magma Mauritius',
                 'access_key'     => hash('sha256', $gateKey),
                 'is_active'      => true,
                 'webhook_path'   => config('services.magma.webhook_path'),
@@ -91,6 +90,6 @@ class ClientSeeder extends Seeder
             ]
         );
 
-        $this->command->info("ClientSeeder: Botswana seeded (client_id={$client->id}).");
+        $this->command->info("ClientSeeder: Magma Mauritius seeded (client_id={$client->id}).");
     }
 }
