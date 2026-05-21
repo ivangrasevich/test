@@ -1,5 +1,5 @@
 @php
-    use App\Enums\BankEnum;use App\Enums\PaymentStatusEnum;use App\Models\Payment;
+    use App\Enums\PaymentStatusEnum;use App\Models\Payment;
 
     /** @var Payment $payment */
     $magma              = $payment->magmaPaymentRequest;
@@ -10,6 +10,14 @@
     $canApprove = auth()->user()->can('payments_approve');
 
     $amountForBank = number_format($payment->amount / 100, 2, '.', ' ');
+
+    $confirmAmount      = number_format($payment->amount / 100, 2, '.', ' ') . ' ' . $payment->currency;
+    $confirmBeneficiary = '—';
+    if ($beneficiary) {
+        $confirmBeneficiary = $beneficiary->beneficiary_type === 'corporate'
+            ? ($beneficiary->name ?? '—')
+            : (trim(($beneficiary->first_names ?? '') . ' ' . ($beneficiary->last_name ?? '')) ?: '—');
+    }
 @endphp
 
 @extends('admin.layouts.master')
@@ -68,9 +76,169 @@
     </style>
 @endpush
 
+@push('js')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        function submitWithLoading(formEl, triggerBtn, loadingText) {
+            triggerBtn.disabled = true;
+            triggerBtn.innerHTML =
+                '<span class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>' +
+                (loadingText || 'Loading...');
+            formEl.querySelectorAll('button').forEach(function (btn) { btn.disabled = true; });
+            formEl.submit();
+        }
+
+        function showConfirm(options) {
+            document.getElementById('action-confirm-title').textContent = options.title;
+            document.getElementById('action-confirm-body').innerHTML    = options.body;
+
+            const okBtn   = document.getElementById('action-confirm-ok');
+            const baseText = options.okText || 'Yes, confirm';
+
+            okBtn.className   = 'btn ' + (options.okClass || 'btn-danger');
+            okBtn.textContent = baseText;
+            okBtn.disabled    = false;
+            okBtn.onclick = function () {
+                $('#action-confirm-modal').modal('hide');
+                options.onConfirm();
+            };
+
+            if (options.countdown) {
+                let remaining = options.countdown;
+                okBtn.disabled = true;
+
+                const tick = function () {
+                    okBtn.textContent = baseText + ' (' + remaining + ')';
+                    remaining--;
+                };
+
+                tick();
+
+                const timer = setInterval(function () {
+                    if (remaining > 0) {
+                        tick();
+                    } else {
+                        clearInterval(timer);
+                        okBtn.disabled    = false;
+                        okBtn.textContent = baseText;
+                    }
+                }, 1000);
+
+                $('#action-confirm-modal').one('hidden.bs.modal', function () {
+                    clearInterval(timer);
+                });
+            }
+
+            $('#action-confirm-modal').modal('show');
+        }
+
+        // Update payment data
+        const btnUpdate = document.getElementById('btn-update-payment');
+        const formUpdate = btnUpdate ? btnUpdate.closest('form') : null;
+        if (btnUpdate && formUpdate) {
+            btnUpdate.addEventListener('click', function () {
+                showConfirm({
+                    title: 'Update Payment Data',
+                    body:  '<p class="mb-1"><strong>Are you sure you want to update the payment reference and reason?</strong></p>' +
+                           '<p class="text-warning mb-0">Make sure the updated values are correct before sending to bank.</p>',
+                    okClass:   'btn-primary',
+                    okText:    'Yes, update',
+                    countdown: 3,
+                    onConfirm: function () { submitWithLoading(formUpdate, btnUpdate, 'Updating...'); },
+                });
+            });
+        }
+
+        // Approve payment
+        const btnApprove = document.getElementById('btn-approve');
+        const formApprove = document.getElementById('form-approve');
+        if (btnApprove && formApprove) {
+            btnApprove.addEventListener('click', function () {
+                showConfirm({
+                    title: 'Approve Payment',
+                    body:  '<p class="mb-2"><strong>Are you sure you want to approve and send this payment to the bank?</strong></p>' +
+                           '<div class="alert alert-light border mb-2 py-2 px-3">' +
+                               '<div><span class="text-muted">Amount:</span> <strong>{{ e($confirmAmount) }}</strong></div>' +
+                               '<div><span class="text-muted">Beneficiary:</span> <strong>{{ e($confirmBeneficiary) }}</strong></div>' +
+                           '</div>' +
+                           '<p class="text-danger mb-0 small">This action will immediately submit the payment to the bank and cannot be undone.</p>',
+                    okClass:   'btn-success',
+                    okText:    'Yes, approve',
+                    countdown: 3,
+                    onConfirm: function () { submitWithLoading(formApprove, btnApprove, 'Approving...'); },
+                });
+            });
+        }
+
+        // Cancel payment
+        const btnCancel = document.getElementById('btn-cancel-payment');
+        const formCancel = document.getElementById('form-cancel-payment');
+        if (btnCancel && formCancel) {
+            btnCancel.addEventListener('click', function () {
+                showConfirm({
+                    title: 'Cancel Payment',
+                    body:  '<p class="mb-1"><strong>Are you sure you want to cancel this payment?</strong></p>' +
+                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently cancelled.</p>',
+                    okClass:   'btn-danger',
+                    okText:    'Yes, cancel payment',
+                    countdown: 3,
+                    onConfirm: function () { submitWithLoading(formCancel, btnCancel, 'Cancelling...'); },
+                });
+            });
+        }
+
+        // Mark as failed
+        const btnFail = document.getElementById('btn-mark-failed');
+        const formFail = document.getElementById('form-mark-failed');
+        if (btnFail && formFail) {
+            btnFail.addEventListener('click', function () {
+                showConfirm({
+                    title: 'Mark Payment as Failed',
+                    body:  '<p class="mb-1"><strong>Are you sure you want to mark this payment as failed?</strong></p>' +
+                           '<p class="text-danger mb-0">This action cannot be undone. The payment will be permanently blocked.</p>',
+                    okClass:   'btn-danger',
+                    okText:    'Yes, mark as failed',
+                    countdown: 5,
+                    onConfirm: function () { submitWithLoading(formFail, btnFail, 'Processing...'); },
+                });
+            });
+        }
+    });
+</script>
+@endpush
+
 @section('content')
+
+    @if(session('general_success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert" data-auto-dismiss="4000">
+            {{ session('general_success') }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    @endif
+
+    {{-- Shared confirmation modal --}}
+    <div class="modal fade" id="action-confirm-modal" tabindex="-1" role="dialog" aria-labelledby="action-confirm-title" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-secondary text-white">
+                    <h5 class="modal-title" id="action-confirm-title">Confirm</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body" id="action-confirm-body"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">No, go back</button>
+                    <button type="button" class="btn btn-danger" id="action-confirm-ok">Yes, confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="mb-3 mt-3">
-        <a href="{{ route('admin.payments.index') }}" class="btn btn-secondary">
+        <a href="{{ route('admin.payments.index', ['group' => request('group', 'review')]) }}" class="btn btn-secondary">
             ← Back to list
         </a>
     </div>
@@ -84,6 +252,18 @@
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>General information</span>
+
+                    @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
+                        @can('payments_cancel')
+                            <form id="form-cancel-payment" action="{{ route('admin.payments.bulkCancel') }}" method="POST" data-loading-form class="ml-auto">
+                                @csrf
+                                <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
+                                <button type="button" class="btn btn-sm btn-danger" id="btn-cancel-payment">
+                                    Cancel payment
+                                </button>
+                            </form>
+                        @endcan
+                    @endif
                 </div>
 
                 <div class="card-body">
@@ -194,6 +374,12 @@
                             </div>
 
                             {{-- Status + Submit --}}
+                            @php
+                                $canEditPayment = in_array($payment->status, [
+                                    \App\Enums\PaymentStatusEnum::ON_REVIEW->value,
+                                    \App\Enums\PaymentStatusEnum::BANK_ERROR->value,
+                                ], true);
+                            @endphp
                             <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="text-muted">Payment status:</span>
@@ -202,129 +388,55 @@
                 </span>
                                 </div>
 
-                                <button type="submit"
-                                        class="btn btn-primary px-4"
-                                        data-loading-text="Updating...">
-                                    Update
-                                </button>
+                                @if($canEditPayment)
+                                    <button type="button"
+                                            class="btn btn-primary px-4"
+                                            id="btn-update-payment"
+                                            data-loading-text="Updating...">
+                                        Update
+                                    </button>
+                                @endif
                             </div>
                         </form>
-                    </div>
+                    </div>{{-- /mt-4 --}}
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between text-muted">
-                        <div>Actioned by: <strong
-                                class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
-                        <div>Actioned at: <strong
-                                class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong>
-                        </div>
+                        <div>Actioned by: <strong class="text-body">{{ $payment->approvedBy?->name ?? '—' }}</strong></div>
+                        <div>Actioned at: <strong class="text-body">{{ $payment->approved_at?->format('Y-m-d H:i') ?? '—' }}</strong></div>
                     </div>
                 </div>
             </div>
 
             {{-- Beneficiary info + inline form --}}
             <div class="card mb-4">
-                <div class="card-header">
-                    Beneficiary
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Beneficiary</span>
+
+                    @if(PaymentStatusEnum::from($payment->status)->isMarkableAsFailed())
+                        @can('payments_cancel')
+                            <form id="form-mark-failed" action="{{ route('admin.payments.markAsFailed', $payment) }}" method="POST" class="ml-auto">
+                                @csrf
+                                <button type="button" class="btn btn-sm btn-danger" id="btn-mark-failed">
+                                    Mark as failed
+                                </button>
+                            </form>
+                        @endcan
+                    @endif
                 </div>
                 <div class="card-body">
                     <p><strong>Provider:</strong> {{ $beneficiary?->provider ?? '—' }}</p>
                     <p><strong>Type:</strong> {{ $beneficiary?->beneficiary_type ?? '—' }}</p>
 
-                    <p><strong>Beneficiary name:</strong> {{ $beneficiary?->name ?? '—' }}</p>
-                    <p><strong>First names:</strong> {{ $beneficiary?->first_names ?? '—' }}</p>
-                    <p><strong>Last name:</strong> {{ $beneficiary?->last_name ?? '—' }}</p>
+                    @if($beneficiary?->beneficiary_type === 'corporate')
+                        <p><strong>Beneficiary name:</strong> {{ $beneficiary->name }}</p>
+                    @elseif($beneficiary?->beneficiary_type === 'individual')
+                        <p><strong>First names:</strong> {{ $beneficiary->first_names }}</p>
+                        <p><strong>Last name:</strong> {{ $beneficiary->last_name }}</p>
+                    @endif
 
                     <p><strong>Unique reference:</strong> {{ $beneficiary?->unique_reference ?? '—' }}</p>
-
-                    <hr>
-
-                    <form
-                        action="{{ route('admin.payments.beneficiary_account.update', $payment) }}"
-                        method="POST"
-                        data-loading-form
-                    >
-                        @csrf
-                        @method('PUT')
-
-                        <div class="mb-3">
-                            <label for="beneficiary_name" class="form-label">Beneficiary name</label>
-                            <input type="text"
-                                   id="beneficiary_name"
-                                   name="beneficiary_name"
-                                   class="form-control @error('beneficiary_name') is-invalid @enderror"
-                                   value="{{ old('beneficiary_name', $beneficiary?->name) }}">
-                            @error('beneficiary_name')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        @php($addr = $beneficiaryAddress)
-
-                        <div class="mb-3">
-                            <label for="beneficiary_address_line1" class="form-label">Address line 1</label>
-                            <input type="text"
-                                   id="beneficiary_address_line1"
-                                   name="beneficiary_address_line1"
-                                   class="form-control @error('beneficiary_address_line1') is-invalid @enderror"
-                                   value="{{ old('beneficiary_address_line1', $addr?->address_line1) }}">
-                            @error('beneficiary_address_line1')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="beneficiary_address_line2" class="form-label">Address line 2</label>
-                            <input type="text"
-                                   id="beneficiary_address_line2"
-                                   name="beneficiary_address_line2"
-                                   class="form-control @error('beneficiary_address_line2') is-invalid @enderror"
-                                   value="{{ old('beneficiary_address_line2', $addr?->address_line2) }}">
-                            @error('beneficiary_address_line2')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="beneficiary_city" class="form-label">City</label>
-                            <input type="text"
-                                   id="beneficiary_city"
-                                   name="beneficiary_city"
-                                   class="form-control @error('beneficiary_city') is-invalid @enderror"
-                                   value="{{ old('beneficiary_city', $addr?->city) }}">
-                            @error('beneficiary_city')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="beneficiary_postcode" class="form-label">Postcode</label>
-                            <input type="text"
-                                   id="beneficiary_postcode"
-                                   name="beneficiary_postcode"
-                                   class="form-control @error('beneficiary_postcode') is-invalid @enderror"
-                                   value="{{ old('beneficiary_postcode', $addr?->postcode) }}">
-                            @error('beneficiary_postcode')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="beneficiary_country" class="form-label">Country (ISO 2)</label>
-                            <input type="text"
-                                   id="beneficiary_country"
-                                   name="beneficiary_country"
-                                   class="form-control @error('beneficiary_country') is-invalid @enderror"
-                                   value="{{ old('beneficiary_country', $addr?->country) }}">
-                            @error('beneficiary_country')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <button type="submit" class="btn btn-primary" data-loading-text="Syncing...">
-                            Update beneficiary &amp; sync
-                        </button>
-                    </form>
+                    <p><strong>Status:</strong> {{ $beneficiary?->status ?? '—' }}</p>
                 </div>
             </div>
 
@@ -349,30 +461,8 @@
                     <p><strong>Default reference:</strong> {{ $beneficiaryAccount?->default_reference ?? '—' }}</p>
                     <p><strong>Status:</strong> {{ $beneficiaryAccount?->status ?? '—' }}</p>
 
-                    @if($payment->status === PaymentStatusEnum::BANK_ERROR->value && $payment->provider === BankEnum::FCB->value)
-                        <hr>
-                        <form action="{{ route('admin.payments.retryValidation', $payment) }}" method="POST" data-loading-form>
-                            @csrf
-                            <button type="submit"
-                                    class="btn btn-primary"
-                                    data-loading-text="Validating...">
-                                Retry Validation
-                            </button>
-                        </form>
-                    @endif
                 </div>
             </div>
-
-            @if ($errors->any())
-                <div class="alert alert-danger">
-                    <ul class="mb-0">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
         </div>
 
         {{-- RIGHT COLUMN: Magma + Approve --}}
@@ -533,38 +623,37 @@
 
                 <div class="card">
                     <div class="card-header">
-                        Approve payment
+                        Actions
                     </div>
-                    <div class="card-body d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="mb-0">
-                                Current status: <strong>{{ $payment->status }}</strong>
-                            </p>
-                            <small class="text-muted">
-                                Payment can be sent to bank only in <strong>on_review</strong> statuses.
-                            </small>
-                        </div>
+                    <div class="card-body">
+                        <p class="mb-0">
+                            Current status: <strong>{{ $payment->status }}</strong>
+                        </p>
+                        <small class="text-muted">
+                            Payment can be approved or cancelled only in <strong>on_review</strong> status.
+                        </small>
 
                         @if($payment->status === PaymentStatusEnum::ON_REVIEW->value)
-                            <form action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
-                                @csrf
-                                <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
-                                <input type="hidden" name="redirect_back" value="1">
+                            <div class="mt-3 d-flex justify-content-end">
+                                <form id="form-approve" action="{{ route('admin.payments.bulkApprove') }}" method="POST" data-loading-form>
+                                    @csrf
+                                    <input type="hidden" name="payment_ids[]" value="{{ $payment->id }}">
+                                    <input type="hidden" name="redirect_back" value="1">
 
-                                <button type="submit"
-                                        class="btn btn-sm btn-success"
-                                        data-loading-text="Approving..."
-                                    @disabled(!$canApprove)>
+                                    <button type="button"
+                                            class="btn btn-success"
+                                            id="btn-approve"
+                                            @disabled(!$canApprove)>
+                                        Approve
+                                    </button>
+                                </form>
+                            </div>
+                        @else
+                            <div class="mt-3 d-flex justify-content-end">
+                                <button type="button" class="btn btn-secondary btn-sm" disabled>
                                     Approve
                                 </button>
-                            </form>
-                        @else
-                            <button type="button"
-                                    class="btn btn-secondary"
-                                    disabled
-                                    title="Payment cannot be sent to Bank in this status">
-                                Approve and send to Bank
-                            </button>
+                            </div>
                         @endif
                     </div>
                 </div>

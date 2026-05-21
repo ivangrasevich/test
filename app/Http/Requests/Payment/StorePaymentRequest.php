@@ -119,6 +119,7 @@ class StorePaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
+//            'data.*.iban.regex' => 'Invalid IBAN format. IBAN must start with 2 uppercase letters, followed by 2 digits and then 1 to 30 letters or digits. Example: GB82WEST12345698765432.',
             'data.payee.iban.required_without' => 'Either IBAN or Account Number must be provided for the payee.',
             'data.payee.account_number.required_without' => 'Either Account Number or IBAN must be provided for the payee.',
             'data.payee.iban.string' => 'IBAN must be a valid string.',
