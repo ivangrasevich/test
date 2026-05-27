@@ -7,13 +7,10 @@ namespace App\UseCases\Payments;
 use App\Models\Payment;
 use App\Enums\PaymentStatusEnum;
 use Illuminate\Support\Facades\DB;
-use App\Services\PaymentStateMachine;
 
 class CancelPaymentUseCase
 {
-    public function __construct(
-        private readonly PaymentStateMachine $stateMachine,
-    ) {}
+    public function __construct() {}
 
     /**
      * Cancel a single payment.
@@ -37,7 +34,7 @@ class CancelPaymentUseCase
 
             // tryFrom() returns null for unknown DB values — treat them as non-cancellable.
             $currentStatus = PaymentStatusEnum::tryFrom($payment->status);
-            if ($currentStatus === null || !$this->stateMachine->canTransition($currentStatus, PaymentStatusEnum::CANCELLED)) {
+            if ($currentStatus === null || !$currentStatus->isCancellable()) {
                 return;
             }
 
