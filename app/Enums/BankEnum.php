@@ -13,11 +13,13 @@ enum BankEnum: string
 
     // Agent-processed providers (external agent fetches statements)
     case TINKOFF = 'tinkoff';
+    case MOSKOM = 'moskom';
+    case SINARA = 'sinara';
 
     public function isAgent(): bool
     {
         return match ($this) {
-            self::TINKOFF => true,
+            self::TINKOFF, self::MOSKOM, self::SINARA => true,
             default => false,
         };
     }
