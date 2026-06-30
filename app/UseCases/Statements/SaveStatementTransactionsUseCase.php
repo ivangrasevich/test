@@ -10,21 +10,29 @@ use App\Jobs\Statements\SendTransactionToMagmaJob;
 use App\Models\StatementRequest;
 use App\Models\StatementTransaction;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class SaveStatementTransactionsUseCase
 {
     /** @param StatementTransactionData[] $transactions */
-    public function execute(StatementRequest $statementRequest, array $transactions): void
-    {
+    public function execute(
+        StatementRequest $statementRequest,
+        array $transactions,
+        ?string $clientName = null,
+        ?string $accountName = null,
+    ): void {
         $providerAccountId = $statementRequest->provider_account_id;
         $now = Carbon::now();
 
         foreach ($transactions as $tx) {
-            $inserted = DB::table('statement_transactions')->insertOrIgnore([
+            $transaction = StatementTransaction::query()->firstOrNew([
                 'provider_account_id' => $providerAccountId,
-                'statement_request_id' => $statementRequest->id,
                 'external_transaction_id' => $tx->external_transaction_id,
+            ]);
+
+            $wasNew = ! $transaction->exists;
+
+            $transaction->fill([
+                'statement_request_id' => $statementRequest->id,
                 'transaction_date' => $tx->transaction_date,
                 'value_date' => $tx->value_date,
                 'doc_number' => $tx->doc_number,
@@ -42,22 +50,30 @@ class SaveStatementTransactionsUseCase
                 'reason_for_return' => $tx->reason_for_return,
                 'purpose' => $tx->purpose,
                 'bank_ref' => $tx->bank_ref,
-                'created_at' => $now,
             ]);
 
-            if ($inserted && $statementRequest->auto_send_to_magma) {
-                $transaction = StatementTransaction::query()->where('provider_account_id', $providerAccountId)
-                    ->where('external_transaction_id', $tx->external_transaction_id)
-                    ->first();
+            if ($wasNew) {
+                $transaction->created_at = $now;
+            }
 
-                if ($transaction) {
-                    SendTransactionToMagmaJob::dispatch($transaction->id);
-                }
+            $transaction->save();
+
+            if ($wasNew && $statementRequest->auto_send_to_magma) {
+                SendTransactionToMagmaJob::dispatch($transaction->id);
             }
         }
 
         $statementRequest->status = StatementRequestStatusEnum::COMPLETED;
         $statementRequest->completed_at = $now;
+
+        if ($clientName !== null && $clientName !== '') {
+            $statementRequest->client_name = $clientName;
+        }
+
+        if ($accountName !== null && $accountName !== '') {
+            $statementRequest->account_name = $accountName;
+        }
+
         $statementRequest->save();
     }
 }

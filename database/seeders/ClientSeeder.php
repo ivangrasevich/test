@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\BankEnum;
 use App\Models\Client;
+use App\Models\ProviderAccount;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use App\Models\ClientProviderConfig;
@@ -90,6 +92,84 @@ class ClientSeeder extends Seeder
             ]
         );
 
+        foreach (['sinara', 'moskom'] as $agentProvider) {
+            ClientProviderConfig::query()->updateOrCreate(
+                ['client_id' => $client->id, 'provider' => $agentProvider],
+                [
+                    'environment' => app()->isProduction() ? 'production' : 'sandbox',
+                    'is_active'   => true,
+                    'credentials' => Crypt::encrypt(json_encode([])),
+                ]
+            );
+        }
+
+        $this->seedAgentProviderAccounts($client);
+
         $this->command->info("ClientSeeder: Magma Mauritius seeded (client_id={$client->id}).");
+    }
+
+    private function seedAgentProviderAccounts(Client $client): void
+    {
+        foreach (config('services.agent_providers', []) as $provider => $settings) {
+            if (! is_array($settings)) {
+                continue;
+            }
+
+            $account = trim((string) ($settings['account'] ?? ''));
+            $currency = strtoupper(trim((string) ($settings['currency'] ?? 'RUB')));
+
+            if ($account === '') {
+                continue;
+            }
+
+            $bank = BankEnum::tryFrom($provider);
+            if ($bank === null) {
+                continue;
+            }
+
+            ProviderAccount::query()->updateOrCreate(
+                [
+                    'client_id' => $client->id,
+                    'provider' => $provider,
+                    'external_id' => $account,
+                    'currency' => $currency,
+                ],
+                [
+                    'source' => $bank->source(),
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        $this->reassignLegacyMoskomTestAccount($client);
+    }
+
+    private function reassignLegacyMoskomTestAccount(Client $client): void
+    {
+        $correctAccount = (string) config('services.agent_providers.moskom.account', '30111810300000058635');
+        $correctCurrency = strtoupper((string) config('services.agent_providers.moskom.currency', 'RUB'));
+
+        $target = ProviderAccount::query()
+            ->where('client_id', $client->id)
+            ->where('provider', 'moskom')
+            ->where('external_id', $correctAccount)
+            ->where('currency', $correctCurrency)
+            ->first();
+
+        $legacy = ProviderAccount::query()
+            ->where('client_id', $client->id)
+            ->where('provider', 'moskom')
+            ->where('external_id', '5555555555555555555')
+            ->first();
+
+        if ($target === null || $legacy === null) {
+            return;
+        }
+
+        DB::table('statement_requests')
+            ->where('provider_account_id', $legacy->id)
+            ->update(['provider_account_id' => $target->id]);
+
+        $legacy->delete();
     }
 }

@@ -25,6 +25,7 @@ class StoreStatementRequest extends FormRequest
             'period_from' => ['required', 'date_format:Y-m-d'],
             'period_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:period_from'],
             'auto_send_to_magma' => ['sometimes', 'boolean'],
+            'delivery_email' => ['nullable', 'email', 'max:255'],
         ];
     }
 }

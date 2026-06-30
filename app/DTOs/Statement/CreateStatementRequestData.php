@@ -17,5 +17,6 @@ final class CreateStatementRequestData extends Data
         public string $period_to,
         public bool $auto_send_to_magma,
         public ?string $origin = null,
+        public ?string $delivery_email = null,
     ) {}
 }

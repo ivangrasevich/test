@@ -50,9 +50,20 @@ final readonly class SendPaymentWebhookUseCase
                 'transaction_id'       => $magma->transaction_id,
                 'status'               => $payment->status,
                 'origin'               => $magma->origin,
-                'webhook_path'         => $client->webhook_path,
+                'webhook_path'         => $this->resolveWebhookPath($client, $payment->provider),
                 'webhook_access_token' => $token,
             ])
         );
+    }
+
+    private function resolveWebhookPath(\App\Models\Client $client, string $provider): string
+    {
+        $path = (string) $client->webhook_path;
+
+        if (preg_match('#/webhook/[^/]+$#', $path)) {
+            return (string) preg_replace('#/webhook/[^/]+$#', '/webhook/' . strtolower($provider), $path);
+        }
+
+        return rtrim($path, '/') . '/webhook/' . strtolower($provider);
     }
 }

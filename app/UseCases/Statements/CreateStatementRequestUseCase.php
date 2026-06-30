@@ -43,6 +43,7 @@ class CreateStatementRequestUseCase
         $statementRequest->period_from = $data->period_from;
         $statementRequest->period_to = $data->period_to;
         $statementRequest->auto_send_to_magma = $data->auto_send_to_magma;
+        $statementRequest->delivery_email = $data->delivery_email;
         $statementRequest->origin = $data->origin;
 
         try {

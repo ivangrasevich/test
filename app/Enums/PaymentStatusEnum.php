@@ -14,6 +14,7 @@ enum PaymentStatusEnum: string
     case FAILED = 'failed';
     case BANK_ERROR = 'bank_error';
     case CANCELLED = 'cancelled';
+    case PROCESSING_AGENT = 'processing_agent';
 
     /**
      * Статусы, которые требуют внимания на первой вкладке (review).
@@ -36,6 +37,7 @@ enum PaymentStatusEnum: string
     {
         return [
             self::APPROVED,
+            self::PROCESSING_AGENT,
             self::CREATED_IN_BANK,
             self::COMPLETED,
             self::CANCELLED,

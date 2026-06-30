@@ -15,6 +15,7 @@ use App\Models\BeneficiaryAccount;
 use App\Models\BeneficiaryAddress;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
+use App\Enums\BankEnum;
 use App\Services\PaymentProviderFactory;
 use App\DTOs\Payment\PreparedPayeeAddress;
 use App\Contracts\PaymentProviderInterface;
@@ -111,8 +112,19 @@ readonly class PreparePaymentUseCase
             }
 
             $payment->beneficiary_account_id = $beneficiaryAccount->id;
-            $payment->status = PaymentStatusEnum::ON_REVIEW->value;
+
+            $bank = BankEnum::tryFrom($payment->provider);
+            if ($bank !== null && $bank->isAgent()) {
+                $payment->status = PaymentStatusEnum::APPROVED->value;
+                $payment->approved_at = now();
+            } else {
+                $payment->status = PaymentStatusEnum::ON_REVIEW->value;
+            }
+
             $payment->save();
+
+            $magma->status = $payment->status;
+            $magma->save();
 
         } catch (Throwable $e) {
             // $provider is null only if forClient() itself threw — no bank call was made, so FAILED is safe.

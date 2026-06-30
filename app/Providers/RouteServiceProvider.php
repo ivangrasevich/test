@@ -44,6 +44,10 @@ class RouteServiceProvider extends ServiceProvider
                 ->prefix('api/gate')
                 ->group(base_path('routes/api_gate.php'));
 
+            Route::middleware(['gate.key', 'api.logger'])
+                ->prefix('api/telebank')
+                ->group(base_path('routes/api_telebank.php'));
+
             Route::middleware('web')
                 ->namespace($this->namespace_admin)
                 ->group(base_path('routes/admin.php'));

@@ -24,6 +24,8 @@ class AgentStatementCompleteRequest extends FormRequest
             'data' => ['required_if:status,completed', 'array'],
             'data.opening_balance' => ['nullable', 'integer'],
             'data.closing_balance' => ['nullable', 'integer'],
+            'data.client_name' => ['nullable', 'string', 'max:512'],
+            'data.account_name' => ['nullable', 'string', 'max:512'],
             'data.transactions' => ['required_if:status,completed', 'array', 'min:1'],
             'data.transactions.*.external_transaction_id' => ['required', 'string', 'max:255'],
             'data.transactions.*.transaction_date' => ['required', 'date_format:Y-m-d'],

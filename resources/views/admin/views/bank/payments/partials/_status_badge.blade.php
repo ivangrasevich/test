@@ -6,6 +6,7 @@
             PaymentStatusEnum::FAILED->value => 'badge bg-danger',
             PaymentStatusEnum::NEW->value, PaymentStatusEnum::PREPARING->value => 'badge bg-secondary',
             PaymentStatusEnum::APPROVED->value => 'badge bg-info text-dark',
+            PaymentStatusEnum::PROCESSING_AGENT->value => 'badge bg-warning text-dark',
             PaymentStatusEnum::CREATED_IN_BANK->value => 'badge bg-primary',
             PaymentStatusEnum::COMPLETED->value => 'badge bg-success',
             PaymentStatusEnum::CANCELLED->value => 'badge bg-dark',

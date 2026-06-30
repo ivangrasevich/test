@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\StatementRequestStatusEnum;
 use App\Enums\StatementSourceEnum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,9 +23,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon $period_to
  * @property string|null $origin
  * @property bool $auto_send_to_magma
+ * @property string|null $delivery_email
+ * @property string|null $client_name
+ * @property string|null $account_name
  * @property int $attempts
  * @property string|null $error_message
  * @property Carbon|null $completed_at
+ * @property Carbon|null $report_sent_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Client $client
@@ -42,10 +47,14 @@ class StatementRequest extends Model
         'period_from',
         'period_to',
         'auto_send_to_magma',
+        'delivery_email',
+        'client_name',
+        'account_name',
         'origin',
         'attempts',
         'error_message',
         'completed_at',
+        'report_sent_at',
     ];
 
     protected $casts = [
@@ -56,7 +65,13 @@ class StatementRequest extends Model
         'auto_send_to_magma' => 'boolean',
         'attempts' => 'integer',
         'completed_at' => 'datetime',
+        'report_sent_at' => 'datetime',
     ];
+
+    public function scopeForTelebankDelivery(Builder $query): Builder
+    {
+        return $query->whereNotNull('delivery_email');
+    }
 
     public function client(): BelongsTo
     {

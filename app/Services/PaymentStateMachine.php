@@ -35,9 +35,22 @@ final class PaymentStateMachine
             PaymentStatusEnum::NEW->value             => [PaymentStatusEnum::PREPARING],
             // on_review → preparing: used by UpdateBeneficiaryDataUseCase as a temporary
             //   lock while it pushes beneficiary changes to the bank, then restores the status.
-            PaymentStatusEnum::PREPARING->value       => [PaymentStatusEnum::ON_REVIEW, PaymentStatusEnum::FAILED, PaymentStatusEnum::BANK_ERROR],
+            PaymentStatusEnum::PREPARING->value       => [
+                PaymentStatusEnum::ON_REVIEW,
+                PaymentStatusEnum::APPROVED,
+                PaymentStatusEnum::FAILED,
+                PaymentStatusEnum::BANK_ERROR,
+            ],
             PaymentStatusEnum::ON_REVIEW->value       => [PaymentStatusEnum::APPROVED, PaymentStatusEnum::CANCELLED, PaymentStatusEnum::PREPARING],
-            PaymentStatusEnum::APPROVED->value        => [PaymentStatusEnum::CREATED_IN_BANK, PaymentStatusEnum::BANK_ERROR],
+            PaymentStatusEnum::APPROVED->value        => [
+                PaymentStatusEnum::CREATED_IN_BANK,
+                PaymentStatusEnum::BANK_ERROR,
+                PaymentStatusEnum::PROCESSING_AGENT,
+            ],
+            PaymentStatusEnum::PROCESSING_AGENT->value => [
+                PaymentStatusEnum::CREATED_IN_BANK,
+                PaymentStatusEnum::FAILED,
+            ],
             PaymentStatusEnum::CREATED_IN_BANK->value => [PaymentStatusEnum::COMPLETED, PaymentStatusEnum::FAILED, PaymentStatusEnum::CANCELLED],
             PaymentStatusEnum::BANK_ERROR->value      => [PaymentStatusEnum::ON_REVIEW],
             PaymentStatusEnum::FAILED->value          => [],

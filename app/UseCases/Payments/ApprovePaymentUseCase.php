@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\MagmaPaymentRequest;
 use App\Exceptions\BusinessException;
 use App\Services\PaymentStateMachine;
+use App\Enums\BankEnum;
 use App\Services\PaymentProviderFactory;
 use App\Contracts\PaymentProviderInterface;
 
@@ -64,6 +65,11 @@ readonly class ApprovePaymentUseCase
 
         $magma = $payment->magmaPaymentRequest
             ?? throw new RuntimeException("Payment [{$payment->id}] has no associated magma payment request.");
+
+        $bank = BankEnum::tryFrom($payment->provider);
+        if ($bank !== null && $bank->isAgent()) {
+            return;
+        }
 
         // Phase 2 — Submit to bank (outside DB transaction — bank calls must not hold locks).
         $bankCallSucceeded = false;

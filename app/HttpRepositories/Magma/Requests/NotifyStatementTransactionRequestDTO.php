@@ -22,6 +22,7 @@ final class NotifyStatementTransactionRequestDTO extends Data
         public int $amount,
         public string $transaction_date,
         public ?string $counterparty_name,
+        public ?string $counterparty_inn,
         public ?string $reference,
         public ?string $purpose,
     ) {}
@@ -38,6 +39,7 @@ final class NotifyStatementTransactionRequestDTO extends Data
             'amount' => $this->amount,
             'transaction_date' => $this->transaction_date,
             'counterparty_name' => $this->counterparty_name,
+            'counterparty_inn' => $this->counterparty_inn,
             'reference' => $this->reference,
             'purpose' => $this->purpose,
         ];

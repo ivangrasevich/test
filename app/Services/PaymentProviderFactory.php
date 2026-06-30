@@ -10,6 +10,7 @@ use App\Models\ClientProviderConfig;
 use App\Exceptions\BusinessException;
 use App\Contracts\PaymentProviderInterface;
 use App\HttpRepositories\FCB\FcbHttpRepository;
+use App\Providers\PaymentProviders\AgentPaymentProvider;
 use App\Providers\PaymentProviders\FcbProvider;
 use App\Providers\PaymentProviders\IbanqProvider;
 use App\HttpRepositories\Ibanq\IbanqHttpRepository;
@@ -69,6 +70,7 @@ final class PaymentProviderFactory
                 ),
                 debitAccounts: $credentials['debit_accounts'] ?? [],
             ),
+            BankEnum::SINARA, BankEnum::MOSKOM, BankEnum::TINKOFF => new AgentPaymentProvider($bank),
         };
     }
 }

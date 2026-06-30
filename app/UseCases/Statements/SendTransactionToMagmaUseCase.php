@@ -57,6 +57,7 @@ class SendTransactionToMagmaUseCase
                 amount: $transaction->amount,
                 transaction_date: $transaction->transaction_date->format('Y-m-d'),
                 counterparty_name: $transaction->counterparty_name,
+                counterparty_inn: $transaction->counterparty_inn,
                 reference: $transaction->reference,
                 purpose: $transaction->purpose,
             ));

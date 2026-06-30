@@ -30,7 +30,9 @@ class ProviderAgentStatementController extends Controller
             ->get()
             ->map(fn (StatementRequest $sr) => [
                 'id' => $sr->id,
+                'transaction_id' => $sr->transaction_id,
                 'status' => $sr->status,
+                'delivery_email' => $sr->delivery_email,
                 'period_from' => $sr->period_from->format('Y-m-d'),
                 'period_to' => $sr->period_to->format('Y-m-d'),
                 'account' => [
@@ -121,7 +123,12 @@ class ProviderAgentStatementController extends Controller
         }
 
         $transactions = StatementTransactionData::collect($data['data']['transactions']);
-        $saveUseCase->execute($statementRequest, $transactions);
+        $saveUseCase->execute(
+            $statementRequest,
+            $transactions,
+            $data['data']['client_name'] ?? null,
+            $data['data']['account_name'] ?? null,
+        );
 
         return response()->json(['status' => StatementRequestStatusEnum::COMPLETED]);
     }

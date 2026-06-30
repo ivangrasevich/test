@@ -72,4 +72,15 @@ return [
         'access_key' => env('GATE_ACCESS_KEY'),
     ],
 
+    'agent_providers' => [
+        'moskom' => [
+            'account' => env('MOSKOM_AGENT_ACCOUNT', '30111810300000058635'),
+            'currency' => env('MOSKOM_AGENT_CURRENCY', 'RUB'),
+        ],
+        'sinara' => [
+            'account' => env('SINARA_AGENT_ACCOUNT', '30111810813000000014'),
+            'currency' => env('SINARA_AGENT_CURRENCY', 'RUB'),
+        ],
+    ],
+
 ];
